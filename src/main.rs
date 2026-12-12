@@ -13,6 +13,8 @@ mod update;
 mod writing;
 mod text_offsets;
 #[cfg(any(windows,test))]
+mod markdown;
+#[cfg(any(windows,test))]
 mod recent;
 #[cfg(windows)]
 mod spelling;

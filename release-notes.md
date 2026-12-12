@@ -1,8 +1,8 @@
-# What's new in ZenPad v0.1.20
+# What's new in ZenPad v0.1.21
 
-- Independent windows and separate recovery workspaces, with durable tab transfer and Open saved window.
-- Cached logical-line indexing for faster cursor-only status refresh.
-- Per-monitor DPI handling and F6/Tab keyboard navigation.
-- Reproducible synthetic line-index benchmark.
+- Native Page setup with persistent margins, printer configuration and printable-area preview.
+- Read-only visual Markdown preview using a native RichEdit control; source is preserved.
+- Optional System title bar setting for native caption controls, Snap Layouts and system Mica requests (restart required).
+- Independent windows, indexed cursor status, DPI and keyboard improvements from v0.1.20.
 
-Secondary windows reopen explicitly. Cross-process undo history does not transfer; close secondary windows before updating. Visual Markdown, full accessibility, Mica, Snap Layouts and page setup remain outstanding. Experimental release; unsigned binaries.
+No AI integration. Markdown preview is not WYSIWYG editing. Native frame and print preview require desktop and printer verification. Experimental release; unsigned binaries.
