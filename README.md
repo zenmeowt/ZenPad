@@ -73,3 +73,7 @@ Vertical wheel messages targeted at the main window or its children are routed o
 ## Tab overflow and resize (0.1.8)
 
 The tab-strip arrows and mouse wheel browse hidden tabs independently of selection. Selecting a tab or using keyboard tab navigation reveals the active tab. Window resize events coalesce into deferred layouts; minimized windows do not reposition children, and restored layouts invalidate the complete client area and child controls without copying old pixels. The Windows smoke test exercises overflow browsing, maximize, restore and minimize transitions; pixel-level appearance still needs desktop verification.
+
+## Rendering and wrapping (0.1.9)
+
+Tab scrolling only lays out the tab strip. Custom parent and button painting uses bounded offscreen GDI buffers, and child moves invalidate changed regions rather than copying stale pixels. The vertical scrollbar has its own gutter instead of covering a system scrollbar. The unwrapped horizontal scrollbar remains a Windows control, with best-effort theme styling. Window edge hit testing extends through custom buttons; minimum size is 640×360 logical pixels. Word wrap preserves text, selection and a top-visible character anchor when recreating native EDIT controls, and line/column status counts document lines rather than visual wrap lines. Native EDIT wrapping still differs from Notepad's RichEdit engine, and rebuilding controls clears native undo history. Smoke tests check reflow and text/selection invariance; pixel-level appearance requires desktop verification.
