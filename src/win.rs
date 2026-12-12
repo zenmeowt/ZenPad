@@ -2,14 +2,14 @@
 #![allow(non_snake_case, clippy::too_many_arguments)]
 use std::{ffi::c_void, os::windows::ffi::{OsStrExt, OsStringExt}, path::{Path,PathBuf}, ptr, mem::size_of, cell::{Cell,RefCell}};
 use zenpad::{self as core, Document, Encoding, Ending, Session, MAX_FILE, MAX_SESSION, MAX_TABS};
-use crate::scroll::{ScrollModel,WheelAccumulator};
+use crate::scroll::{ScrollModel,WheelAccumulator,TabViewport};
 use crate::notepad;
 type H = *mut c_void;
 type W = usize;
 type L = isize;
 const NULL:H=ptr::null_mut();
 const WM_ERASEBKGND:u32=0x14;const WM_CREATE:u32=1;const WM_DESTROY:u32=2;const WM_SIZE:u32=5;const WM_CLOSE:u32=0x10;const WM_COMMAND:u32=0x111;const WM_TIMER:u32=0x113;const WM_DRAWITEM:u32=0x2b;const WM_CTLCOLOREDIT:u32=0x133;const WM_CTLCOLORSTATIC:u32=0x138;const WM_DROPFILES:u32=0x233;const WM_SETFONT:u32=0x30;const WM_SETREDRAW:u32=0xb;const WM_KEYDOWN:u32=0x100;const WM_GETFONT:u32=0x31;
-const WM_COPYDATA:u32=0x4a; const WM_RUN_COMMAND:u32=0x8001; const WM_SMOKE_STEP:u32=0x8002; const WM_ROUTE_WHEEL:u32=0x8003; const WM_NCCALCSIZE:u32=0x83; const WM_NCHITTEST:u32=0x84; const WM_GETMINMAXINFO:u32=0x24;
+const WM_COPYDATA:u32=0x4a; const WM_RUN_COMMAND:u32=0x8001; const WM_SMOKE_STEP:u32=0x8002; const WM_ROUTE_WHEEL:u32=0x8003; const WM_RELAYOUT:u32=0x8004; const TAB_PREV:u16=194; const TAB_NEXT:u16=195; const WM_NCCALCSIZE:u32=0x83; const WM_NCHITTEST:u32=0x84; const WM_GETMINMAXINFO:u32=0x24;
 const MINIMIZE:u16=178; const MAXIMIZE:u16=179; const WINDOW_CLOSE:u16=180;
 const OPEN_PATH_TAG:usize=0x5a500201;
 const ID_STATUS:u16=910; const ID_SCROLL:u16=914; const GLASS:u16=181;
@@ -60,6 +60,9 @@ const NEW:u16=100;const OPEN:u16=101;const SAVE:u16=102;const SAVEAS:u16=103;con
     fn SetActiveWindow(h:H)->H;
     fn IsWindow(h:H)->i32;
     fn IsChild(parent:H,child:H)->i32;
+    fn RedrawWindow(h:H,rect:*const Rect,region:H,flags:u32)->i32;
+    fn GetWindowLongW(h:H,index:i32)->i32;
+    fn ClientToScreen(h:H,p:*mut Point)->i32;
     fn GetParent(h:H)->H;
     fn SystemParametersInfoW(action:u32,param:u32,data:*mut c_void,flags:u32)->i32;
     fn GetCursorPos(p:*mut Point)->i32;
@@ -87,14 +90,14 @@ fn ask(h:H,s:&str,flags:u32)->i32{if TEST_ROOT.with(|r|r.borrow().is_some()){ret
 fn error(h:H,e:impl std::fmt::Display){ask(h,&e.to_string(),0x10);}
 fn color(r:u8,g:u8,b:u8)->u32{r as u32|((g as u32)<<8)|((b as u32)<<16)}
 fn child(parent:H,class:&str,title:&str,id:u16,style:u32)->H{unsafe{CreateWindowExW(0,w(class).as_ptr(),w(title).as_ptr(),WS_CHILD|style,0,0,10,10,parent,id as usize as H,GetModuleHandleW(ptr::null()),NULL)}}
-fn mv(h:H,x:i32,y:i32,width:i32,height:i32){unsafe{if !h.is_null(){MoveWindow(h,x,y,width.max(0),height.max(0),0);}}}
-fn show(h:H,on:bool){unsafe{ShowWindow(h,if on{5}else{0});}}
+fn mv(h:H,x:i32,y:i32,width:i32,height:i32){unsafe{if !h.is_null(){SetWindowPos(h,NULL,x,y,width.max(0),height.max(0),0x0004|0x0010|0x0100);}}}
+fn show(h:H,on:bool){unsafe{if !h.is_null(){let visible=(GetWindowLongW(h,-16) as u32&0x10000000)!=0;if visible!=on{ShowWindow(h,if on{8}else{0});}}}}
 fn dialog(h:H,save:bool,initial:Option<&Path>)->Option<PathBuf>{unsafe{let mut b=vec![0u16;32768];if let Some(p)=initial{let v:Vec<u16>=p.as_os_str().encode_wide().collect();if v.len()<b.len(){b[..v.len()].copy_from_slice(&v);}}let filter=w("Text documents (*.txt)\0*.txt\0Markdown (*.md)\0*.md\0All files (*.*)\0*.*\0");let ext=w("txt");let mut o:OpenFileName=std::mem::zeroed();o.size=size_of::<OpenFileName>()as u32;o.owner=h;o.filter=filter.as_ptr();o.filter_index=3;o.file=b.as_mut_ptr();o.max_file=b.len()as u32;o.def_ext=ext.as_ptr();o.flags=0x80000|0x800|0x8|if save{2}else{0x1000};let ok=if save{GetSaveFileNameW(&mut o)}else{GetOpenFileNameW(&mut o)};if ok==0{let e=CommDlgExtendedError();if e!=0{error(h,format!("File dialog error: {e}"));}return None;}let n=b.iter().position(|&x|x==0).unwrap_or(b.len());Some(PathBuf::from(std::ffi::OsString::from_wide(&b[..n])))}}
 fn selection(h:H)->(usize,usize){let(mut a,mut b)=(0u32,0u32);send(h,EM_GETSEL,&mut a as *mut _ as W,&mut b as *mut _ as L);(a as usize,b as usize)}
 fn select(h:H,a:usize,b:usize){send(h,EM_SETSEL,a,b as L);send(h,EM_SCROLLCARET,0,0);}
 fn replace_selection(h:H,s:&str){send(h,EM_REPLACESEL,1,w(s).as_ptr()as L);}
 fn utf16_slice(s:&str,a:usize,b:usize)->String{let v:Vec<u16>=s.encode_utf16().collect();String::from_utf16_lossy(&v[a.min(v.len())..b.max(a).min(v.len())])}
-thread_local!{static TEST_ROOT:RefCell<Option<PathBuf>>=const{RefCell::new(None)};static PAINT_PENDING:Cell<bool>=const{Cell::new(false)};static WHEEL_STATE:RefCell<(H,bool,WheelAccumulator)>=const{RefCell::new((NULL,false,WheelAccumulator::new()))};static STATUS_VALUES:RefCell<[String;4]>=RefCell::new(std::array::from_fn(|_|String::new()));}
+thread_local!{static TEST_ROOT:RefCell<Option<PathBuf>>=const{RefCell::new(None)};static PAINT_PENDING:Cell<bool>=const{Cell::new(false)};static WHEEL_STATE:RefCell<(H,bool,WheelAccumulator)>=const{RefCell::new((NULL,false,WheelAccumulator::new()))};static TAB_WHEEL:RefCell<WheelAccumulator>=const{RefCell::new(WheelAccumulator::new())};static LAYOUT_PENDING:Cell<bool>=const{Cell::new(false)};static STATUS_VALUES:RefCell<[String;4]>=RefCell::new(std::array::from_fn(|_|String::new()));}
 fn session_path()->Option<PathBuf>{if let Some(p)=TEST_ROOT.with(|r|r.borrow().clone()){return Some(p.join("session.bin"));}std::env::var_os("LOCALAPPDATA").map(|p|PathBuf::from(p).join("ZenPad").join("session.bin"))}
 struct App{hwnd:H,s:Session,editors:Vec<H>,tabs:Vec<H>,tab_closes:Vec<H>,settings_rows:Vec<H>,settings_open:bool,settings_offset:usize,theme:u8,font_style:u8,format_default:bool,buttons:Vec<(u16,H)>,status:Vec<H>,scrollbar:H,glass:bool,find:H,replacement:H,find_mode:u8,offset:usize,font:H,ui_font:H,brush:H,bar_brush:H,changed:bool,last_status:String,character_count:usize,ticks:u32,baseline:Vec<Option<u64>>}
 thread_local!{static APP:RefCell<Option<App>>=const{RefCell::new(None)}; static PENDING_PATHS:RefCell<Vec<PathBuf>>=const{RefCell::new(Vec::new())};}
@@ -199,7 +202,7 @@ fn paint_status(hwnd:H,dc:H,p:Palette,r:Rect){
 }
 fn hash(bytes:&[u8])->u64{use std::hash::{Hash,Hasher};let mut h=std::collections::hash_map::DefaultHasher::new();bytes.hash(&mut h);h.finish()}
 impl App{
-    fn new(hwnd:H)->Self{let mut s=Session::default();if let Some(p)=session_path(){if let Ok(b)=core::read_limited(&p,MAX_SESSION){match Session::deserialize(&b){Ok(old)=>{s=old;if !s.restore{s.docs=vec![Document::default()];s.active=0;}},Err(e)=>{error(hwnd,format!("Recovery could not be loaded; existing recovery file preserved. {e}"));let _=std::fs::rename(&p,p.with_extension("invalid.bak"));}}}}let baseline=s.docs.iter().map(|d|if d.dirty{None}else{d.path.as_ref().and_then(|p|core::read_limited(p,MAX_FILE).ok()).filter(|b|core::decode(b).is_ok_and(|(t,_)|t==d.text)).map(|b|hash(&b))}).collect();let theme=pref("theme",if s.dark{2}else{1},2);if theme==0{s.dark=system_dark();}let mut a=Self{hwnd,s,editors:vec![],tabs:vec![],tab_closes:vec![],settings_rows:vec![],settings_open:false,settings_offset:0,theme,font_style:pref("font-style",0,3),format_default:pref("formatting",1,1)!=0,buttons:vec![],status:vec![],scrollbar:NULL,glass:glass_enabled(),find:NULL,replacement:NULL,find_mode:0,offset:0,font:NULL,ui_font:NULL,brush:NULL,bar_brush:NULL,changed:false,last_status:String::new(),character_count:0,ticks:0,baseline};a.fonts();for i in 0..a.s.docs.len(){a.add_editor(i);}for (id,label) in [(FILEMENU,"File"),(EDITMENU,"Edit"),(VIEWMENU,"View"),(H1,"H1"),(LIST,"List"),(BOLD,"B"),(ITALIC,"I"),(STRIKE,"S̶"),(LINK,"Link"),(TABLE,"Table"),(SETMENU,"Settings"),(SETTINGS_BACK,"Back"),(SETTINGS_UP,"Previous settings"),(SETTINGS_DOWN,"More settings"),(MINIMIZE,"Minimize window"),(MAXIMIZE,"Maximize or restore window"),(WINDOW_CLOSE,"Close window"),(PREV,"‹"),(NEXT,"›"),(NEW,"+"),(CLOSE,"×"),(FINDNEXT,"Find next"),(REPLACEONE,"Replace"),(REPLACEALL,"Replace all"),(HIDEFIND,"×"),(ENC,"UTF-8"),(EOL,"Windows (CRLF)")]{let h=child(hwnd,"BUTTON",label,id,WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW);send(h,WM_SETFONT,a.ui_font as W,0);a.buttons.push((id,h));}a.find=child(hwnd,"EDIT","",ID_FIND,WS_TABSTOP|0x80);a.replacement=child(hwnd,"EDIT","",ID_REPLACE,WS_TABSTOP|0x80);send(a.find,WM_SETFONT,a.ui_font as W,0);send(a.replacement,WM_SETFONT,a.ui_font as W,0);for i in 0..4{let h=child(hwnd,"STATIC","",ID_STATUS+i,WS_VISIBLE|WS_CLIPSIBLINGS);send(h,WM_SETFONT,a.ui_font as W,0);a.status.push(h);}a.scrollbar=child(hwnd,"ZenPad.Scrollbar","",ID_SCROLL,WS_VISIBLE|WS_CLIPSIBLINGS);a.create_settings();a.rebuild_tabs();a.activate(a.s.active);a
+    fn new(hwnd:H)->Self{let mut s=Session::default();if let Some(p)=session_path(){if let Ok(b)=core::read_limited(&p,MAX_SESSION){match Session::deserialize(&b){Ok(old)=>{s=old;if !s.restore{s.docs=vec![Document::default()];s.active=0;}},Err(e)=>{error(hwnd,format!("Recovery could not be loaded; existing recovery file preserved. {e}"));let _=std::fs::rename(&p,p.with_extension("invalid.bak"));}}}}let baseline=s.docs.iter().map(|d|if d.dirty{None}else{d.path.as_ref().and_then(|p|core::read_limited(p,MAX_FILE).ok()).filter(|b|core::decode(b).is_ok_and(|(t,_)|t==d.text)).map(|b|hash(&b))}).collect();let theme=pref("theme",if s.dark{2}else{1},2);if theme==0{s.dark=system_dark();}let mut a=Self{hwnd,s,editors:vec![],tabs:vec![],tab_closes:vec![],settings_rows:vec![],settings_open:false,settings_offset:0,theme,font_style:pref("font-style",0,3),format_default:pref("formatting",1,1)!=0,buttons:vec![],status:vec![],scrollbar:NULL,glass:glass_enabled(),find:NULL,replacement:NULL,find_mode:0,offset:0,font:NULL,ui_font:NULL,brush:NULL,bar_brush:NULL,changed:false,last_status:String::new(),character_count:0,ticks:0,baseline};a.fonts();for i in 0..a.s.docs.len(){a.add_editor(i);}for (id,label) in [(FILEMENU,"File"),(EDITMENU,"Edit"),(VIEWMENU,"View"),(H1,"H1"),(LIST,"List"),(BOLD,"B"),(ITALIC,"I"),(STRIKE,"S̶"),(LINK,"Link"),(TABLE,"Table"),(SETMENU,"Settings"),(SETTINGS_BACK,"Back"),(SETTINGS_UP,"Previous settings"),(SETTINGS_DOWN,"More settings"),(MINIMIZE,"Minimize window"),(MAXIMIZE,"Maximize or restore window"),(WINDOW_CLOSE,"Close window"),(TAB_PREV,"‹"),(TAB_NEXT,"›"),(NEW,"+"),(CLOSE,"×"),(FINDNEXT,"Find next"),(REPLACEONE,"Replace"),(REPLACEALL,"Replace all"),(HIDEFIND,"×"),(ENC,"UTF-8"),(EOL,"Windows (CRLF)")]{let h=child(hwnd,"BUTTON",label,id,WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW);send(h,WM_SETFONT,a.ui_font as W,0);a.buttons.push((id,h));}a.find=child(hwnd,"EDIT","",ID_FIND,WS_TABSTOP|0x80);a.replacement=child(hwnd,"EDIT","",ID_REPLACE,WS_TABSTOP|0x80);send(a.find,WM_SETFONT,a.ui_font as W,0);send(a.replacement,WM_SETFONT,a.ui_font as W,0);for i in 0..4{let h=child(hwnd,"STATIC","",ID_STATUS+i,WS_VISIBLE|WS_CLIPSIBLINGS);send(h,WM_SETFONT,a.ui_font as W,0);a.status.push(h);}a.scrollbar=child(hwnd,"ZenPad.Scrollbar","",ID_SCROLL,WS_VISIBLE|WS_CLIPSIBLINGS);a.create_settings();a.rebuild_tabs();a.activate(a.s.active);a
     }
     fn dpi(&self)->i32{unsafe{GetDpiForWindow(self.hwnd).max(96)as i32}}
     fn fonts(&mut self) {
@@ -273,8 +276,16 @@ impl App{
         }
     }
     // Handle wheel messages once, regardless of which child owns keyboard focus.
-    fn wheel(&mut self,wv:W){
+    fn wheel(&mut self,wv:W,lv:L){
         let delta=((wv>>16)as u16 as i16)as i32;
+        let mut p=Point{x:(lv as u16 as i16)as i32,y:((lv>>16)as u16 as i16)as i32};
+        unsafe{ScreenToClient(self.hwnd,&mut p);}
+        let dpi=self.dpi();let mut r=Rect::default();unsafe{GetClientRect(self.hwnd,&mut r);}
+        if !self.settings_open&&p.y>=0&&p.y<40*dpi/96&&p.x>=44*dpi/96&&p.x<r.right-138*dpi/96{
+            let steps=TAB_WHEEL.with(|v|v.borrow_mut().push(delta));
+            if steps!=0{self.scroll_tabs(-steps);}
+            return;
+        }
         let target=if self.settings_open{self.hwnd}else{self.editors.get(self.s.active).copied().unwrap_or(NULL)};
         if target.is_null(){return;}
         let steps=WHEEL_STATE.with(|cell|{
@@ -429,10 +440,27 @@ impl App{
             ask(self.hwnd,&format!("Notepad windows found: {windows}\nImported: {imported}\nAlready open: {existing}\nSkipped/unsupported: {skipped}\n\nOriginal Notepad data was not changed. Global Notepad preferences are not imported. You can import again from File."),0x40);
         }
     }
+    fn tab_metrics(&self,width:i32)->(usize,i32){
+        let dpi=self.dpi();let sc=|n:i32|n*dpi/96;
+        let available=(width-sc(138)-sc(72)-sc(112)).max(sc(80));
+        let count=((available/sc(115).max(1)).max(1)as usize).min(self.s.docs.len().max(1));
+        (count,(available/count as i32).clamp(sc(80),sc(174)))
+    }
+    fn tab_viewport(&self)->TabViewport{
+        let mut r=Rect::default();unsafe{GetClientRect(self.hwnd,&mut r);}
+        let(count,_)=self.tab_metrics(r.right);
+        TabViewport{total:self.s.docs.len(),visible:count,offset:self.offset}
+    }
+    fn scroll_tabs(&mut self,delta:i32){
+        let mut viewport=self.tab_viewport();viewport.scroll(delta);self.offset=viewport.offset;self.layout();
+    }
+    fn reveal_active_tab(&mut self){let mut viewport=self.tab_viewport();viewport.reveal(self.s.active);self.offset=viewport.offset;}
     fn layout(&mut self) {
+        if unsafe{IsIconic(self.hwnd)}!=0{return;}
         let mut r=Rect::default();
         unsafe{GetClientRect(self.hwnd,&mut r);}
         let (width,height)=(r.right,r.bottom);
+        if width<=0||height<=0{return;}
         let dpi=self.dpi();
         let scale=|n:i32|n*dpi/96;
         let tab_h=scale(40);
@@ -448,21 +476,19 @@ impl App{
         for &h in &self.settings_rows{show(h,false);}
         for &(id,h) in &self.buttons{show(h,!matches!(id,SETTINGS_BACK|SETTINGS_UP|SETTINGS_DOWN|CLOSE));}
         let left=scale(72);
-        let available=(caption_start-left-scale(112)).max(scale(80));
-        let count=((available/scale(115)).max(1) as usize).min(self.s.docs.len().max(1));
-        let tw=(available/count as i32).clamp(scale(80),scale(174));
-        self.offset=self.offset.min(self.s.docs.len().saturating_sub(1));
-        if self.s.active<self.offset{self.offset=self.s.active;}
-        if self.s.active>=self.offset+count{self.offset=self.s.active+1-count;}
+        let (count,tw)=self.tab_metrics(width);
+        self.offset=self.offset.min(self.s.docs.len().saturating_sub(count));
         for(i,&h)in self.tabs.iter().enumerate(){
             let visible=i<self.s.docs.len()&&i>=self.offset&&i<self.offset+count;
             show(h,visible);
             let close=self.tab_closes[i];show(close,visible);
             if visible{let x=left+(i-self.offset)as i32*tw;mv(h,x,scale(5),tw-1,tab_h-scale(5));mv(close,x+tw-scale(27),scale(9),scale(23),tab_h-scale(13));unsafe{SetWindowPos(close,NULL,0,0,0,0,0x13);}}
         }
-        mv(self.button(PREV),scale(44),0,scale(28),tab_h);
+        mv(self.button(TAB_PREV),scale(44),0,scale(28),tab_h);
+        show(self.button(TAB_PREV),self.offset>0);
+        show(self.button(TAB_NEXT),self.offset+count<self.s.docs.len());
         let end=left+self.s.docs.len().saturating_sub(self.offset).min(count)as i32*tw;
-        for(i,id)in [NEXT,NEW].into_iter().enumerate(){
+        for(i,id)in [TAB_NEXT,NEW].into_iter().enumerate(){
             mv(self.button(id),end+i as i32*scale(29),scale(5),scale(29),tab_h-scale(5));
         }
         let mut x=scale(3);
@@ -514,7 +540,7 @@ impl App{
         mv(self.button(EOL),width-scale(250),sy,scale(150),status_h);
         mv(self.button(ENC),width-scale(100),sy,scale(100),status_h);
         self.place_scrollbar();
-        unsafe{InvalidateRect(self.hwnd,ptr::null(),1);}
+        repaint_all(self.hwnd);
     }
     fn place_scrollbar(&self){
         if self.scrollbar.is_null(){return;}
@@ -539,7 +565,7 @@ impl App{
     }
     fn sync(&mut self){let i=self.s.active;if let Some(&h)=self.editors.get(i){let t=text(h);let normalized=core::normalize(&self.s.docs[i].text,Ending::CrLf);if t!=normalized{self.character_count=t.chars().count();self.s.docs[i].text=t;self.s.docs[i].dirty=true;self.changed=true;self.update_tab(i);}}}
     fn update_tab(&self,i:usize){let(Some(d),Some(&tab),Some(&close))=(self.s.docs.get(i),self.tabs.get(i),self.tab_closes.get(i))else{return;};set_if_changed(tab,&format!("{}{}",d.title(),if d.dirty{"  •"}else{""}));unsafe{InvalidateRect(tab,ptr::null(),1);InvalidateRect(close,ptr::null(),1);}}
-    fn activate(&mut self,i:usize){if i>=self.s.docs.len(){return;}self.s.active=i;self.character_count=self.s.docs[i].text.chars().count();self.changed=true;self.layout();for &h in &self.tabs{unsafe{InvalidateRect(h,ptr::null(),1);}}if !self.settings_open{unsafe{SetFocus(self.editors[i]);}}self.status();}
+    fn activate(&mut self,i:usize){if i>=self.s.docs.len(){return;}self.s.active=i;self.character_count=self.s.docs[i].text.chars().count();self.changed=true;self.reveal_active_tab();self.layout();for &h in &self.tabs{unsafe{InvalidateRect(h,ptr::null(),1);}}if !self.settings_open{unsafe{SetFocus(self.editors[i]);}}self.status();}
     fn status(&mut self){
         let i=self.s.active; let Some(&h)=self.editors.get(i)else{return;}; let Some(d)=self.s.docs.get(i)else{return;}; let(a,_)=selection(h);
         let line=send(h,EM_LINEFROMCHAR,a,0).max(0)as usize;
@@ -568,7 +594,7 @@ impl App{
     }).collect();
     themed_menu(self.hwnd,self.button(id),items).unwrap_or(0) as u16
     }
-    fn command(&mut self,mut id:u16)->bool{if id==SETMENU{self.show_settings(true);return false;}if matches!(id,FILEMENU|EDITMENU|VIEWMENU|ENC|EOL){id=self.menu(id);}let i=self.s.active;let h=self.editors[i];match id{MINIMIZE=>{unsafe{ShowWindow(self.hwnd,6);}},MAXIMIZE=>{unsafe{ShowWindow(self.hwnd,if IsZoomed(self.hwnd)!=0{9}else{3});}self.layout();},WINDOW_CLOSE=>{unsafe{PostMessageW(self.hwnd,WM_CLOSE,0,0);}},SETTINGS_BACK=>self.show_settings(false),SETTINGS_UP=>{self.settings_offset=self.settings_offset.saturating_sub(1);self.layout();},SETTINGS_DOWN=>{self.settings_offset=self.settings_offset.saturating_add(1);self.layout();},IMPORT=>self.import_notepad(false),AUTO_IMPORT=>self.import_notepad(true),NEW=>self.append(Document::default(),None),NEW_MD=>self.append(Document{markdown:true,..Document::default()},None),SAVE_ALL=>{self.sync();let old=self.s.active;for j in 0..self.s.docs.len(){if self.s.docs[j].dirty{self.activate(j);if !self.save(false){break;}}}self.activate(old);},OPEN=>{if let Some(p)=dialog(self.hwnd,false,None){self.open(p);}},SAVE=>{self.save(false);},SAVEAS=>{self.save(true);},CLOSE=>self.close_tab(),EXIT=>return self.quit(),UNDO=>{send(h,EM_UNDO,0,0);self.sync();},CUT|COPY|PASTE=>{send(h,match id{CUT=>0x300,COPY=>0x301,_=>0x302},0,0);self.sync();},SELECTALL=>select(h,0,usize::MAX),FIND|REPLACE|GOTO=>{self.find_mode=match id{FIND=>1,REPLACE=>2,_=>3};self.layout();if id==GOTO{set(self.find,"1");}unsafe{SetFocus(self.find);}},FINDNEXT|REPLACEONE|REPLACEALL=>{if self.find_mode==3{if let Ok(n)=text(self.find).parse::<usize>(){if n>0{let p=send(h,EM_LINEINDEX,n-1,0);if p>=0{select(h,p as usize,p as usize);unsafe{SetFocus(h);}}}}}else{self.search(id);}},HIDEFIND=>{self.find_mode=0;self.layout();unsafe{SetFocus(h);}},WRAP=>self.toggle_wrap(),DARK=>self.change_theme(if self.s.dark{1}else{2}),GLASS=>{let enabled=!self.glass;match save_glass_preference(enabled){Ok(())=>{self.glass=enabled;self.fonts();},Err(e)=>error(self.hwnd,e)}},FONTPLUS|FONTMINUS=>{self.s.font_size=(self.s.font_size as i32+if id==FONTPLUS{1}else{-1}).clamp(8,36)as u16;self.fonts();},MONO=>{self.s.mono=!self.s.mono;self.fonts();},RESTORE=>self.s.restore=!self.s.restore,FORMAT=>self.s.docs[i].markdown=!self.s.docs[i].markdown,PREV|NEXT=>{self.sync();let n=if id==PREV{i.saturating_sub(1)}else{(i+1).min(self.s.docs.len()-1)};self.activate(n);},LEFT|RIGHT=>{self.sync();let n=if id==LEFT{i.saturating_sub(1)}else{(i+1).min(self.s.docs.len()-1)};self.s.docs.swap(i,n);self.editors.swap(i,n);self.baseline.swap(i,n);self.s.active=n;self.rebuild_tabs();self.activate(n);},H1|LIST|BOLD|ITALIC|STRIKE|LINK|TABLE=>self.format(id),E_UTF8..=E_ANSI=>{self.s.docs[i].encoding=[Encoding::Utf8,Encoding::Utf8Bom,Encoding::Utf16Le,Encoding::Utf16Be,Encoding::Windows1252][(id-E_UTF8)as usize];self.s.docs[i].dirty=true;self.update_tab(i);},L_CRLF..=L_CR=>{self.s.docs[i].ending=[Ending::CrLf,Ending::Lf,Ending::Cr][(id-L_CRLF)as usize];self.s.docs[i].dirty=true;self.update_tab(i);},_ if id>=ID_SETTING&&((id-ID_SETTING)as usize)<SETTINGS.len()=>self.setting((id-ID_SETTING)as usize),_ if id>=ID_TAB_CLOSE&&((id-ID_TAB_CLOSE)as usize)<self.s.docs.len()=>{self.sync();self.activate((id-ID_TAB_CLOSE)as usize);self.close_tab();},_ if id>=ID_TAB&&((id-ID_TAB)as usize)<self.s.docs.len()=>{self.sync();self.activate((id-ID_TAB)as usize);},_=>return false}self.changed=true;self.status();false}
+    fn command(&mut self,mut id:u16)->bool{if id==SETMENU{self.show_settings(true);return false;}if matches!(id,FILEMENU|EDITMENU|VIEWMENU|ENC|EOL){id=self.menu(id);}let i=self.s.active;let h=self.editors[i];match id{MINIMIZE=>{unsafe{ShowWindow(self.hwnd,6);}},MAXIMIZE=>{unsafe{ShowWindow(self.hwnd,if IsZoomed(self.hwnd)!=0{9}else{3});}queue_layout(self.hwnd);},WINDOW_CLOSE=>{unsafe{PostMessageW(self.hwnd,WM_CLOSE,0,0);}},SETTINGS_BACK=>self.show_settings(false),SETTINGS_UP=>{self.settings_offset=self.settings_offset.saturating_sub(1);self.layout();},SETTINGS_DOWN=>{self.settings_offset=self.settings_offset.saturating_add(1);self.layout();},IMPORT=>self.import_notepad(false),AUTO_IMPORT=>self.import_notepad(true),NEW=>self.append(Document::default(),None),NEW_MD=>self.append(Document{markdown:true,..Document::default()},None),SAVE_ALL=>{self.sync();let old=self.s.active;for j in 0..self.s.docs.len(){if self.s.docs[j].dirty{self.activate(j);if !self.save(false){break;}}}self.activate(old);},OPEN=>{if let Some(p)=dialog(self.hwnd,false,None){self.open(p);}},SAVE=>{self.save(false);},SAVEAS=>{self.save(true);},CLOSE=>self.close_tab(),EXIT=>return self.quit(),UNDO=>{send(h,EM_UNDO,0,0);self.sync();},CUT|COPY|PASTE=>{send(h,match id{CUT=>0x300,COPY=>0x301,_=>0x302},0,0);self.sync();},SELECTALL=>select(h,0,usize::MAX),FIND|REPLACE|GOTO=>{self.find_mode=match id{FIND=>1,REPLACE=>2,_=>3};self.layout();if id==GOTO{set(self.find,"1");}unsafe{SetFocus(self.find);}},FINDNEXT|REPLACEONE|REPLACEALL=>{if self.find_mode==3{if let Ok(n)=text(self.find).parse::<usize>(){if n>0{let p=send(h,EM_LINEINDEX,n-1,0);if p>=0{select(h,p as usize,p as usize);unsafe{SetFocus(h);}}}}}else{self.search(id);}},HIDEFIND=>{self.find_mode=0;self.layout();unsafe{SetFocus(h);}},WRAP=>self.toggle_wrap(),DARK=>self.change_theme(if self.s.dark{1}else{2}),GLASS=>{let enabled=!self.glass;match save_glass_preference(enabled){Ok(())=>{self.glass=enabled;self.fonts();},Err(e)=>error(self.hwnd,e)}},FONTPLUS|FONTMINUS=>{self.s.font_size=(self.s.font_size as i32+if id==FONTPLUS{1}else{-1}).clamp(8,36)as u16;self.fonts();},MONO=>{self.s.mono=!self.s.mono;self.fonts();},RESTORE=>self.s.restore=!self.s.restore,FORMAT=>self.s.docs[i].markdown=!self.s.docs[i].markdown,TAB_PREV=>self.scroll_tabs(-1),TAB_NEXT=>self.scroll_tabs(1),PREV|NEXT=>{self.sync();let n=if id==PREV{i.saturating_sub(1)}else{(i+1).min(self.s.docs.len()-1)};self.activate(n);},LEFT|RIGHT=>{self.sync();let n=if id==LEFT{i.saturating_sub(1)}else{(i+1).min(self.s.docs.len()-1)};self.s.docs.swap(i,n);self.editors.swap(i,n);self.baseline.swap(i,n);self.s.active=n;self.rebuild_tabs();self.activate(n);},H1|LIST|BOLD|ITALIC|STRIKE|LINK|TABLE=>self.format(id),E_UTF8..=E_ANSI=>{self.s.docs[i].encoding=[Encoding::Utf8,Encoding::Utf8Bom,Encoding::Utf16Le,Encoding::Utf16Be,Encoding::Windows1252][(id-E_UTF8)as usize];self.s.docs[i].dirty=true;self.update_tab(i);},L_CRLF..=L_CR=>{self.s.docs[i].ending=[Ending::CrLf,Ending::Lf,Ending::Cr][(id-L_CRLF)as usize];self.s.docs[i].dirty=true;self.update_tab(i);},_ if id>=ID_SETTING&&((id-ID_SETTING)as usize)<SETTINGS.len()=>self.setting((id-ID_SETTING)as usize),_ if id>=ID_TAB_CLOSE&&((id-ID_TAB_CLOSE)as usize)<self.s.docs.len()=>{self.sync();self.activate((id-ID_TAB_CLOSE)as usize);self.close_tab();},_ if id>=ID_TAB&&((id-ID_TAB)as usize)<self.s.docs.len()=>{self.sync();self.activate((id-ID_TAB)as usize);},_=>return false}self.changed=true;self.status();false}
     fn draw_tab_close(&self,d:&DrawItem,i:usize){
         let Some(doc)=self.s.docs.get(i)else{return;};
         let active=i==self.s.active;let pressed=d.item_state&1!=0;
@@ -602,7 +628,7 @@ impl App{
         let index=id.saturating_sub(ID_TAB) as usize;
         let active=tab&&index==self.s.active;
         let pressed=d.item_state&1!=0;
-        let top=tab||matches!(id,PREV|NEXT|NEW|CLOSE|MINIMIZE|MAXIMIZE|WINDOW_CLOSE|SETTINGS_BACK);
+        let top=tab||matches!(id,TAB_PREV|TAB_NEXT|NEW|CLOSE|MINIMIZE|MAXIMIZE|WINDOW_CLOSE|SETTINGS_BACK);
         let base=if top{self.top_bg()}else{self.bar_bg()};
         paint(d.dc,d.rect,base);
         let selected=if self.s.dark{color(50,60,77)}else{color(212,227,244)};
@@ -644,8 +670,8 @@ impl App{
             },
             WINDOW_CLOSE|CLOSE|HIDEFIND=>{line(-x,-x,x,x);line(-x,x,x,-x);},
             NEW=>{line(-x,0,x,0);line(0,-x,0,x);},
-            PREV=>{line(2,-x,-3,0);line(-3,0,2,x);},
-            NEXT=>{line(-2,-x,3,0);line(3,0,-2,x);},
+            TAB_PREV=>{line(2,-x,-3,0);line(-3,0,2,x);},
+            TAB_NEXT=>{line(-2,-x,3,0);line(3,0,-2,x);},
             LIST=>{for dy in [-5,0,5]{circle(d.dc,cx-7,cy+dy,1,ink);line(-3,dy,7,dy);}},
             TABLE=>{line(-x,-x,x,-x);line(x,-x,x,x);line(x,x,-x,x);line(-x,x,-x,-x);line(0,-x,0,x);line(-x,0,x,0);},
             STRIKE=>{draw_label(d.dc,self.ui_font,"S",d.rect,ink,true);line(-x,0,x,0);},
@@ -871,10 +897,12 @@ unsafe extern "system" fn scrollbar_wnd(hwnd:H,m:u32,wv:W,lv:L)->L{
         },
         WM_LBUTTONUP=>{SCROLL_DRAG.with(|v|v.set(None));if GetCapture()==hwnd{ReleaseCapture();}InvalidateRect(hwnd,ptr::null(),0);0},
         WM_CAPTURECHANGED=>{SCROLL_DRAG.with(|v|v.set(None));InvalidateRect(hwnd,ptr::null(),0);0},
-        WM_MOUSEWHEEL=>{let owner=GetParent(hwnd);if !owner.is_null(){PostMessageW(owner,WM_ROUTE_WHEEL,wv,0);}0},
+        WM_MOUSEWHEEL=>{let owner=GetParent(hwnd);if !owner.is_null(){PostMessageW(owner,WM_ROUTE_WHEEL,wv,lv);}0},
         _=>DefWindowProcW(hwnd,m,wv,lv)
     }
 }
+fn queue_layout(hwnd:H){if !LAYOUT_PENDING.with(|p|p.replace(true)){unsafe{if PostMessageW(hwnd,WM_RELAYOUT,0,0)==0{LAYOUT_PENDING.with(|p|p.set(false));}}}}
+fn repaint_all(hwnd:H){unsafe{if IsIconic(hwnd)==0{RedrawWindow(hwnd,ptr::null(),NULL,0x0001|0x0080);}}}
 fn register_scrollbar(inst:H)->bool{
     let class=w("ZenPad.Scrollbar");
     let wc=WndClass{style:0,proc:Some(scrollbar_wnd),cbClsExtra:0,cbWndExtra:0,instance:inst,icon:NULL,cursor:unsafe{LoadCursorW(NULL,32512usize as *const u16)},background:NULL,menu:ptr::null(),class:class.as_ptr()};
@@ -885,7 +913,9 @@ unsafe extern "system" fn wnd(hwnd:H,m:u32,wv:W,lv:L)->L{
     if m==WM_CREATE{return 0;}
     if m==WM_COPYDATA{return receive_path(lv);}
     if m==0x104&&wv==0x73{PostMessageW(hwnd,WM_CLOSE,0,0);return 0;}
-    if m==WM_MOUSEWHEEL{PostMessageW(hwnd,WM_ROUTE_WHEEL,wv,0);return 0;}
+    if m==WM_MOUSEWHEEL{PostMessageW(hwnd,WM_ROUTE_WHEEL,wv,lv);return 0;}
+    if m==WM_SIZE{if wv!=1{queue_layout(hwnd);}return 0;}
+    if m==0x0232{queue_layout(hwnd);return 0;}
     // Handle paint messages before borrowing APP: edit/status repaint can be reentrant.
     if m==WM_ERASEBKGND{return 1;}
     if m==WM_PAINT{let mut ps:PaintStruct=std::mem::zeroed();let dc=BeginPaint(hwnd,&mut ps);if !dc.is_null(){paint_chrome(hwnd,dc,palette());}EndPaint(hwnd,&ps);return 0;}
@@ -908,7 +938,7 @@ unsafe extern "system" fn wnd(hwnd:H,m:u32,wv:W,lv:L)->L{
         // Defer that draw rather than letting the system paint a white button.
         if m==WM_DRAWITEM&&lv!=0{let item=&*(lv as *const DrawItem);paint(item.dc,item.rect,palette().bar());PAINT_PENDING.with(|v|v.set(true));return Some(1);}
         return None
-    };let Some(a)=a.as_mut()else{return None};match m{WM_ROUTE_WHEEL=>{a.wheel(wv);Some(0)},WM_SIZE=>{a.layout();Some(0)},WM_COMMAND=>{let id=(wv&0xffff)as u16;let code=(wv>>16)as u16;if id==ID_EDITOR{if code==EN_CHANGE&&a.editors.get(a.s.active).copied()==Some(lv as H){a.sync();a.status();}else if code==0x602&&!a.scrollbar.is_null(){update_scroll(a.scrollbar,a.editors[a.s.active]);}}else if id!=ID_FIND&&id!=ID_REPLACE{PostMessageW(hwnd,WM_RUN_COMMAND,id as W,lv);}Some(0)},WM_RUN_COMMAND=>{if a.command(wv as u16){DestroyWindow(hwnd);}Some(0)},WM_TIMER=>{let pending=PENDING_PATHS.with(|q|std::mem::take(&mut *q.borrow_mut()));for path in pending{if a.settings_open{a.show_settings(false);}a.open(path);}if a.theme==0&&a.ticks%20==0{let dark=system_dark();if a.s.dark!=dark{a.s.dark=dark;a.fonts();}}a.status();a.ticks+=1;if a.ticks>=20{a.ticks=0;a.persist(false);}Some(0)},WM_DRAWITEM=>{if lv!=0{a.draw(&*(lv as *const DrawItem));}Some(1)},WM_DROPFILES=>{let drop=wv as H;let count=DragQueryFileW(drop,u32::MAX,ptr::null_mut(),0);for i in 0..count.min(MAX_TABS as u32){let n=DragQueryFileW(drop,i,ptr::null_mut(),0);if n>0&&n<32768{let mut b=vec![0u16;n as usize+1];DragQueryFileW(drop,i,b.as_mut_ptr(),b.len()as u32);a.open(PathBuf::from(std::ffi::OsString::from_wide(&b[..n as usize])));}}DragFinish(drop);Some(0)},WM_CLOSE=>{if a.quit(){DestroyWindow(hwnd);}Some(0)},_=>None}});
+    };let Some(a)=a.as_mut()else{return None};match m{WM_ROUTE_WHEEL=>{a.wheel(wv,lv);Some(0)},WM_RELAYOUT=>{LAYOUT_PENDING.with(|v|v.set(false));if IsIconic(hwnd)==0{a.layout();a.status();repaint_all(hwnd);}Some(0)},WM_COMMAND=>{let id=(wv&0xffff)as u16;let code=(wv>>16)as u16;if id==ID_EDITOR{if code==EN_CHANGE&&a.editors.get(a.s.active).copied()==Some(lv as H){a.sync();a.status();}else if code==0x602&&!a.scrollbar.is_null(){update_scroll(a.scrollbar,a.editors[a.s.active]);}}else if id!=ID_FIND&&id!=ID_REPLACE{PostMessageW(hwnd,WM_RUN_COMMAND,id as W,lv);}Some(0)},WM_RUN_COMMAND=>{if a.command(wv as u16){DestroyWindow(hwnd);}Some(0)},WM_TIMER=>{let pending=PENDING_PATHS.with(|q|std::mem::take(&mut *q.borrow_mut()));for path in pending{if a.settings_open{a.show_settings(false);}a.open(path);}if a.theme==0&&a.ticks%20==0{let dark=system_dark();if a.s.dark!=dark{a.s.dark=dark;a.fonts();}}a.status();a.ticks+=1;if a.ticks>=20{a.ticks=0;a.persist(false);}Some(0)},WM_DRAWITEM=>{if lv!=0{a.draw(&*(lv as *const DrawItem));}Some(1)},WM_DROPFILES=>{let drop=wv as H;let count=DragQueryFileW(drop,u32::MAX,ptr::null_mut(),0);for i in 0..count.min(MAX_TABS as u32){let n=DragQueryFileW(drop,i,ptr::null_mut(),0);if n>0&&n<32768{let mut b=vec![0u16;n as usize+1];DragQueryFileW(drop,i,b.as_mut_ptr(),b.len()as u32);a.open(PathBuf::from(std::ffi::OsString::from_wide(&b[..n as usize])));}}DragFinish(drop);Some(0)},WM_CLOSE=>{if a.quit(){DestroyWindow(hwnd);}Some(0)},_=>None}});
     if m==WM_DESTROY{KillTimer(hwnd,1);PostQuitMessage(0);return 0;}result.unwrap_or_else(||DefWindowProcW(hwnd,m,wv,lv))
 }
 fn shortcut(msg:&Msg)->Option<u16>{if msg.message!=WM_KEYDOWN{return None;}let ctrl=unsafe{GetKeyState(0x11)<0};let shift=unsafe{GetKeyState(0x10)<0};let alt=unsafe{GetKeyState(0x12)<0};if SETTINGS_VISIBLE.with(Cell::get){return if msg.wParam==27{Some(SETTINGS_BACK)}else{None};}if !ctrl{return if msg.wParam==0x72{Some(FINDNEXT)}else{None};}match msg.wParam{0x4e=>Some(NEW),0x4f=>Some(OPEN),0x53=>Some(if alt{SAVE_ALL}else if shift{SAVEAS}else{SAVE}),0x57=>Some(if shift{WINDOW_CLOSE}else{CLOSE}),0x46=>Some(FIND),0x48=>Some(REPLACE),0x47=>Some(GOTO),0x41=>Some(SELECTALL),0x5a=>Some(UNDO),0xbb|0x6b=>Some(FONTPLUS),0xbd|0x6d=>Some(FONTMINUS),0x09=>Some(if shift{PREV}else{NEXT}),_=>None}}
@@ -926,11 +956,12 @@ pub fn ui_self_test(){
 }
 fn run_impl(smoke:bool){
     std::panic::set_hook(Box::new(|info|{if let Some(p)=session_path(){if let Some(dir)=p.parent(){let _=std::fs::create_dir_all(dir);let line=info.location().map(|l|format!("ZenPad {} panic at {}:{}:{}\n",env!("CARGO_PKG_VERSION"),l.file(),l.line(),l.column())).unwrap_or_else(||"ZenPad panic (location unavailable)\n".into());let _=std::fs::write(dir.join("crash.log"),line);}}}));
-let paths:Vec<PathBuf>=if smoke{Vec::new()}else{std::env::args_os().skip(1).take(MAX_TABS).filter_map(|p|std::path::absolute(PathBuf::from(p)).ok()).collect()};unsafe{let mutex_name=if smoke{format!("Local\\ZenPad-smoke-{}",std::process::id())}else{"Local\\ZenPad-Session-v1".into()};let mutex=CreateMutexW(NULL,0,w(&mutex_name).as_ptr());if mutex.is_null(){error(NULL,"Cannot initialize session lock");return;}if GetLastError()==183{CloseHandle(mutex);if !handoff(&paths){error(NULL,"Could not open files in the running ZenPad window. Please open them from File → Open.");}return;}SetProcessDPIAware();let inst=GetModuleHandleW(ptr::null());if !register_popup(inst)||!register_scrollbar(inst){error(NULL,"Could not register ZenPad scrollbar");CloseHandle(mutex);return;}let class=w("ZenPad.Native.Window");let wc=WndClass{style:3|8,proc:Some(wnd),cbClsExtra:0,cbWndExtra:0,instance:inst,icon:LoadIconW(inst,101usize as *const u16),cursor:LoadCursorW(NULL,32512usize as *const u16),background:NULL,menu:ptr::null(),class:class.as_ptr()};if RegisterClassW(&wc)==0{error(NULL,"Could not register ZenPad window");CloseHandle(mutex);return;}let hwnd=CreateWindowExW(0x40000,class.as_ptr(),w("ZenPad").as_ptr(),ZENPAD_WINDOW_STYLE,i32::MIN,i32::MIN,1100,700,NULL,NULL,inst,NULL);if hwnd.is_null(){error(NULL,"Could not create ZenPad window");CloseHandle(mutex);return;}SetWindowPos(hwnd,NULL,0,0,0,0,0x27);let mut app=App::new(hwnd);for p in paths{app.open(p);}APP.with(|c|*c.borrow_mut()=Some(app));DragAcceptFiles(hwnd,1);SetTimer(hwnd,1,250,0);ShowWindow(hwnd,5);InvalidateRect(hwnd,ptr::null(),1);UpdateWindow(hwnd);if smoke{PostMessageW(hwnd,WM_SMOKE_STEP,0,0);}else if pref("notepad-import-complete",0,1)==0{PostMessageW(hwnd,WM_COMMAND,AUTO_IMPORT as W,0);}let mut msg:Msg=std::mem::zeroed();while GetMessageW(&mut msg,NULL,0,0)>0{if smoke&&msg.message==WM_SMOKE_STEP{smoke_step(hwnd,msg.wParam);continue;}if msg.message==WM_MOUSEWHEEL&&(msg.hwnd==hwnd||IsChild(hwnd,msg.hwnd)!=0){send(hwnd,WM_ROUTE_WHEEL,msg.wParam,0);continue;}if let Some(id)=shortcut(&msg){let in_find=APP.with(|c|c.borrow().as_ref().is_some_and(|a|GetFocus()==a.find||GetFocus()==a.replacement));if !in_find||!matches!(id,SELECTALL|UNDO){SendMessageW(hwnd,WM_COMMAND,id as W,0);continue;}}if !SETTINGS_VISIBLE.with(Cell::get)&&msg.message==WM_KEYDOWN&&msg.wParam==13{let in_find=APP.with(|c|c.borrow().as_ref().is_some_and(|a|GetFocus()==a.find||GetFocus()==a.replacement));if in_find{SendMessageW(hwnd,WM_COMMAND,FINDNEXT as W,0);continue;}}TranslateMessage(&msg);DispatchMessageW(&msg);if PAINT_PENDING.with(|p|p.replace(false)){APP.with(|c|{if let Some(a)=c.borrow().as_ref(){for &h in a.tabs.iter().chain(a.tab_closes.iter()).chain(a.settings_rows.iter()).chain(a.buttons.iter().map(|(_,h)|h)){InvalidateRect(h,ptr::null(),0);}}});}}APP.with(|c|c.borrow_mut().take());CloseHandle(mutex);}}
+let paths:Vec<PathBuf>=if smoke{Vec::new()}else{std::env::args_os().skip(1).take(MAX_TABS).filter_map(|p|std::path::absolute(PathBuf::from(p)).ok()).collect()};unsafe{let mutex_name=if smoke{format!("Local\\ZenPad-smoke-{}",std::process::id())}else{"Local\\ZenPad-Session-v1".into()};let mutex=CreateMutexW(NULL,0,w(&mutex_name).as_ptr());if mutex.is_null(){error(NULL,"Cannot initialize session lock");return;}if GetLastError()==183{CloseHandle(mutex);if !handoff(&paths){error(NULL,"Could not open files in the running ZenPad window. Please open them from File → Open.");}return;}SetProcessDPIAware();let inst=GetModuleHandleW(ptr::null());if !register_popup(inst)||!register_scrollbar(inst){error(NULL,"Could not register ZenPad scrollbar");CloseHandle(mutex);return;}let class=w("ZenPad.Native.Window");let wc=WndClass{style:3|8,proc:Some(wnd),cbClsExtra:0,cbWndExtra:0,instance:inst,icon:LoadIconW(inst,101usize as *const u16),cursor:LoadCursorW(NULL,32512usize as *const u16),background:NULL,menu:ptr::null(),class:class.as_ptr()};if RegisterClassW(&wc)==0{error(NULL,"Could not register ZenPad window");CloseHandle(mutex);return;}let hwnd=CreateWindowExW(0x40000,class.as_ptr(),w("ZenPad").as_ptr(),ZENPAD_WINDOW_STYLE,i32::MIN,i32::MIN,1100,700,NULL,NULL,inst,NULL);if hwnd.is_null(){error(NULL,"Could not create ZenPad window");CloseHandle(mutex);return;}SetWindowPos(hwnd,NULL,0,0,0,0,0x27);let mut app=App::new(hwnd);for p in paths{app.open(p);}APP.with(|c|*c.borrow_mut()=Some(app));DragAcceptFiles(hwnd,1);SetTimer(hwnd,1,250,0);ShowWindow(hwnd,5);InvalidateRect(hwnd,ptr::null(),1);UpdateWindow(hwnd);if smoke{PostMessageW(hwnd,WM_SMOKE_STEP,0,0);}else if pref("notepad-import-complete",0,1)==0{PostMessageW(hwnd,WM_COMMAND,AUTO_IMPORT as W,0);}let mut msg:Msg=std::mem::zeroed();while GetMessageW(&mut msg,NULL,0,0)>0{if smoke&&msg.message==WM_SMOKE_STEP{smoke_step(hwnd,msg.wParam);continue;}if msg.message==WM_MOUSEWHEEL&&(msg.hwnd==hwnd||IsChild(hwnd,msg.hwnd)!=0){send(hwnd,WM_ROUTE_WHEEL,msg.wParam,msg.lParam);continue;}if let Some(id)=shortcut(&msg){let in_find=APP.with(|c|c.borrow().as_ref().is_some_and(|a|GetFocus()==a.find||GetFocus()==a.replacement));if !in_find||!matches!(id,SELECTALL|UNDO){SendMessageW(hwnd,WM_COMMAND,id as W,0);continue;}}if !SETTINGS_VISIBLE.with(Cell::get)&&msg.message==WM_KEYDOWN&&msg.wParam==13{let in_find=APP.with(|c|c.borrow().as_ref().is_some_and(|a|GetFocus()==a.find||GetFocus()==a.replacement));if in_find{SendMessageW(hwnd,WM_COMMAND,FINDNEXT as W,0);continue;}}TranslateMessage(&msg);DispatchMessageW(&msg);if PAINT_PENDING.with(|p|p.replace(false)){repaint_all(hwnd);}}APP.with(|c|c.borrow_mut().take());CloseHandle(mutex);}}
 
 // Exercise the actual Win32 message loop, button notifications and session
 // persistence, with isolated synthetic data. No real Notepad records are read.
 fn wheel_test_value(delta:i16)->W{(delta as u16 as W)<<16}
+fn wheel_test_point(hwnd:H,x:i32,y:i32)->L{let mut p=Point{x,y};unsafe{ClientToScreen(hwnd,&mut p);}((p.y as u16 as usize)<<16|p.x as u16 as usize)as L}
 unsafe fn smoke_step(hwnd:H,step:usize){
     match step{
         0=>{send(hwnd,WM_COMMAND,AUTO_IMPORT as W,0);},
@@ -962,22 +993,41 @@ unsafe fn smoke_step(hwnd:H,step:usize){
             set(edit,&body);select(edit,0,0);
             send(edit,EM_LINESCROLL,0,-10000);
             assert_eq!(read_scroll(edit).first,0);
-            PostMessageW(edit,WM_MOUSEWHEEL,wheel_test_value(-120),0);
+            PostMessageW(edit,WM_MOUSEWHEEL,wheel_test_value(-120),wheel_test_point(hwnd,100,160));
         },
         8=>{
             let (edit,bar)=APP.with(|c|{let a=c.borrow();let a=a.as_ref().unwrap();(a.editors[0],a.scrollbar)});
             assert_eq!(read_scroll(edit).first,3);
-            PostMessageW(bar,WM_MOUSEWHEEL,wheel_test_value(-120),0);
+            PostMessageW(bar,WM_MOUSEWHEEL,wheel_test_value(-120),wheel_test_point(hwnd,100,160));
         },
         9=>{
             let edit=APP.with(|c|c.borrow().as_ref().unwrap().editors[0]);
             assert_eq!(read_scroll(edit).first,6);
-            PostMessageW(edit,WM_MOUSEWHEEL,wheel_test_value(120),0);
+            PostMessageW(edit,WM_MOUSEWHEEL,wheel_test_value(120),wheel_test_point(hwnd,100,160));
         },
         10=>{
             let edit=APP.with(|c|c.borrow().as_ref().unwrap().editors[0]);
             assert_eq!(read_scroll(edit).first,3);
             set(edit,"second synthetic tab");select(edit,0,0);
+            APP.with(|c|{let mut c=c.borrow_mut();let a=c.as_mut().unwrap();a.sync();for _ in 0..24{a.append(Document::default(),None);}a.activate(0);});
+            let tab=APP.with(|c|c.borrow().as_ref().unwrap().tabs[0]);
+            let dpi=GetDpiForWindow(hwnd).max(96)as i32;
+            PostMessageW(tab,WM_MOUSEWHEEL,wheel_test_value(-120),wheel_test_point(hwnd,100*dpi/96,20*dpi/96));
+        },
+        11=>{
+            APP.with(|c|{let a=c.borrow();let a=a.as_ref().unwrap();assert_eq!(a.s.active,0);assert_eq!(a.offset,1);});
+            send(hwnd,WM_COMMAND,TAB_PREV as W,0);
+        },
+        12=>{
+            APP.with(|c|{let a=c.borrow();let a=a.as_ref().unwrap();assert_eq!(a.offset,0);assert_eq!(a.s.active,0);});
+            ShowWindow(hwnd,3);
+        },
+        13=>{assert_ne!(IsZoomed(hwnd),0);ShowWindow(hwnd,9);},
+        14=>{assert_eq!(IsZoomed(hwnd),0);ShowWindow(hwnd,6);},
+        15=>{assert_ne!(IsIconic(hwnd),0);ShowWindow(hwnd,9);},
+        16=>{
+            assert_eq!(IsIconic(hwnd),0);
+            APP.with(|c|{let mut c=c.borrow_mut();let a=c.as_mut().unwrap();for _ in 0..24{a.activate(a.s.docs.len()-1);a.close_tab();}a.activate(0);assert_eq!(text(a.editors[0]),"second synthetic tab");});
             send(hwnd,WM_CLOSE,0,0);return;
         },
         _=>panic!("invalid smoke step")

@@ -91,3 +91,29 @@ mod tests {
      assert_eq!(w.push(-60),0);
      assert_eq!(w.push(120),1);
  }
+
+#[derive(Clone,Copy,Debug,Default)]
+pub struct TabViewport{pub total:usize,pub visible:usize,pub offset:usize}
+impl TabViewport{
+    fn max_offset(self)->usize{self.total.saturating_sub(self.visible.max(1))}
+    pub fn scroll(&mut self,delta:i32){
+        self.offset=self.offset.min(self.max_offset());
+        self.offset=if delta<0{self.offset.saturating_sub(delta.unsigned_abs()as usize)}else{self.offset.saturating_add(delta as usize).min(self.max_offset())};
+    }
+    pub fn reveal(&mut self,active:usize){
+        self.offset=self.offset.min(self.max_offset());
+        if active>=self.total{return;}
+        if active<self.offset{self.offset=active;}
+        else if active>=self.offset.saturating_add(self.visible.max(1)){self.offset=active+1-self.visible.max(1);}
+    }
+}
+#[cfg(test)]
+#[test]
+fn tab_browsing_and_selection_are_independent(){
+    let mut t=TabViewport{total:25,visible:6,offset:0};
+    t.scroll(3);assert_eq!(t.offset,3);
+    t.scroll(100);assert_eq!(t.offset,19);
+    t.reveal(0);assert_eq!(t.offset,0);
+    t.reveal(24);assert_eq!(t.offset,19);
+    t.visible=30;t.scroll(-1);assert_eq!(t.offset,0);
+}

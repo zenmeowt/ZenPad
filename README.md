@@ -69,3 +69,7 @@ File/Edit/View and status menus and normal application-owned confirmations use a
 ## Mouse-wheel routing (0.1.7)
 
 Vertical wheel messages targeted at the main window or its children are routed once to the active editor or Settings. The editor uses its native line-scroll operation, respecting the Windows wheel-lines preference (including page scrolling and zero lines). Partial wheel deltas accumulate by target. The smoke test posts wheel messages to the editor, custom scrollbar and Settings row and asserts that scroll positions actually change. Horizontal wheel/gesture support is not changed.
+
+## Tab overflow and resize (0.1.8)
+
+The tab-strip arrows and mouse wheel browse hidden tabs independently of selection. Selecting a tab or using keyboard tab navigation reveals the active tab. Window resize events coalesce into deferred layouts; minimized windows do not reposition children, and restored layouts invalidate the complete client area and child controls without copying old pixels. The Windows smoke test exercises overflow browsing, maximize, restore and minimize transitions; pixel-level appearance still needs desktop verification.
