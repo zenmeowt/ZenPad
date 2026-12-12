@@ -1,8 +1,9 @@
-# What's new in ZenPad v0.1.13
+# What's new in ZenPad v0.1.14
 
-- Add a short, eased opening highlight for newly created or opened tabs.
-- Keep a visible accent on the selected tab, including when animations are disabled.
-- Respect Windows client-area animation preferences; stop the animation timer after 240 ms.
-- Repaint only the animated tab without changing its hit targets or moving the editor.
+- Automatically remove updater-owned installers and checksum files after the installer exits.
+- Clean older recognized update caches on startup and abandoned newer downloads after a 24-hour grace period.
+- Clean failed downloads and cancelled updates without touching documents, settings or recovery data.
+- Skip unknown files, linked directories and locked files; keep in-place upgrades.
+- Add Windows tests for cache cleanup and session preservation.
 
-Experimental release. Unsigned binaries. Physical UI appearance and live updating require manual verification.
+Experimental release. Unsigned binaries. Live update installation requires manual verification.

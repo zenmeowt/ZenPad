@@ -55,7 +55,7 @@ To use ZenPad as your default editor, install it and choose **Open with → Choo
 
 <sub>Illustrated feature overview; actual layout may differ.</sub>
 
-The gear opens settings for theme, font, word wrap, formatting visibility, previous-session recovery and import. ZenPad checks GitHub for new releases at startup; **Update now** downloads and checks the installer, saves session recovery and launches the installer after the editor exits. **Later** keeps the current version. The portable version opens the release page instead. Windows PowerShell is required for the updater. End-to-end live updating still requires manual verification.
+The gear opens settings for theme, font, word wrap, formatting visibility, previous-session recovery and import. ZenPad checks GitHub for new releases at startup; **Update now** downloads and checks the installer, saves session recovery and launches the installer after the editor exits. **Later** keeps the current version. The portable version opens the release page instead. Windows PowerShell is required for the updater. Updates install in place, remove their temporary installer and checksum after the installer exits, and clean recognized older caches on startup. Abandoned newer caches are eligible after 24 hours without changes. Failed or cancelled downloads are cleaned when possible; locked files are retried at startup. Unknown files, linked directories, document data and recovery files are excluded. End-to-end live updating still requires manual verification.
 
 ### Keyboard shortcuts
 

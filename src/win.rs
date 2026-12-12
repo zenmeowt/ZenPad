@@ -599,9 +599,9 @@ impl App{
             update::Event::Current=>{ask(self.hwnd,"ZenPad is up to date.",0x40);},
             update::Event::Failed(message)=>{error(self.hwnd,message);},
             update::Event::Ready(path)=>{
-                if !self.s.restore{error(self.hwnd,"Enable previous-session restoration before updating, or install the downloaded release manually.");return false;}
-                if !self.persist(true){error(self.hwnd,"Update cancelled because session recovery could not be saved.");return false;}
-                match update::launch(&path){Ok(())=>return true,Err(e)=>error(self.hwnd,e)}
+                if !self.s.restore{update::discard(&path);error(self.hwnd,"Update cancelled. Enable previous-session restoration before updating, or download the release manually.");return false;}
+                if !self.persist(true){update::discard(&path);error(self.hwnd,"Update cancelled because session recovery could not be saved.");return false;}
+                match update::launch(&path){Ok(())=>return true,Err(e)=>{update::discard(&path);error(self.hwnd,e)}}
             }
         }false
     }
