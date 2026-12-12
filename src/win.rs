@@ -9,7 +9,7 @@ type W = usize;
 type L = isize;
 const NULL:H=ptr::null_mut();
 const WM_ERASEBKGND:u32=0x14;const WM_CREATE:u32=1;const WM_DESTROY:u32=2;const WM_SIZE:u32=5;const WM_CLOSE:u32=0x10;const WM_COMMAND:u32=0x111;const WM_TIMER:u32=0x113;const WM_DRAWITEM:u32=0x2b;const WM_CTLCOLOREDIT:u32=0x133;const WM_CTLCOLORSTATIC:u32=0x138;const WM_DROPFILES:u32=0x233;const WM_SETFONT:u32=0x30;const WM_SETREDRAW:u32=0xb;const WM_KEYDOWN:u32=0x100;const WM_GETFONT:u32=0x31;
-const WM_COPYDATA:u32=0x4a; const WM_RUN_COMMAND:u32=0x8001; const WM_SMOKE_STEP:u32=0x8002; const WM_ROUTE_WHEEL:u32=0x8003; const WM_RELAYOUT:u32=0x8004; const WM_REPAINT_CONTROL:u32=0x8005; const TAB_PREV:u16=194; const TAB_NEXT:u16=195; const WM_NCCALCSIZE:u32=0x83; const WM_NCHITTEST:u32=0x84; const WM_GETMINMAXINFO:u32=0x24;
+const WM_COPYDATA:u32=0x4a; const WM_RUN_COMMAND:u32=0x8001; const WM_SMOKE_STEP:u32=0x8002; const WM_ROUTE_WHEEL:u32=0x8003; const WM_RELAYOUT:u32=0x8004; const WM_REPAINT_CONTROL:u32=0x8005;const WM_EDITOR_CONTEXT:u32=0x8006; const TAB_PREV:u16=194; const TAB_NEXT:u16=195; const WM_NCCALCSIZE:u32=0x83; const WM_NCHITTEST:u32=0x84; const WM_GETMINMAXINFO:u32=0x24;
 const MINIMIZE:u16=178; const MAXIMIZE:u16=179; const WINDOW_CLOSE:u16=180;
 const OPEN_PATH_TAG:usize=0x5a500201;
 const ID_STATUS:u16=910; const ID_SCROLL:u16=914; const ID_HSCROLL:u16=915; const ID_TAB_STRIP:u16=916; const GLASS:u16=181;
@@ -18,7 +18,7 @@ const WM_PAINT:u32=0x000f; const WM_MOUSEMOVE:u32=0x0200; const WM_LBUTTONDOWN:u
 const WS_CLIPSIBLINGS:u32=0x04000000; const WS_CLIPCHILDREN:u32=0x02000000;
 const EM_GETSEL:u32=0xb0;const EM_SETSEL:u32=0xb1;const EM_LINESCROLL:u32=0xb6;const EM_LINEINDEX:u32=0xbb;const EM_REPLACESEL:u32=0xc2;const EM_SETLIMITTEXT:u32=0xc5;const EM_LINEFROMCHAR:u32=0xc9;const EM_SCROLLCARET:u32=0xb7;const EM_UNDO:u32=0xc7;const EM_CANUNDO:u32=0xc6;
 const WS_CHILD:u32=0x40000000;const WS_VISIBLE:u32=0x10000000;const WS_TABSTOP:u32=0x10000;const WS_VSCROLL:u32=0x200000;const WS_HSCROLL:u32=0x100000;const ZENPAD_WINDOW_STYLE:u32=0x80040000|0x00020000|0x00010000|WS_CLIPCHILDREN;const ES_MULTILINE:u32=4;const ES_AUTOVSCROLL:u32=0x40;const ES_AUTOHSCROLL:u32=0x80;const ES_WANTRETURN:u32=0x1000;const BS_OWNERDRAW:u32=0xb;
-const ID_TAB:u16=2000;const ID_EDITOR:u16=900;const ID_FIND:u16=901;const ID_REPLACE:u16=902;const ID_GOTO:u16=903;const FINDPREV:u16=154;const GOTO_ACTION:u16=155;const CHECK_UPDATE:u16=196;const WRITING_MENU:u16=197;const SPELL:u16=198;const AUTO_TOGGLE:u16=199;const WRITE_UPPER:u16=500;const WRITE_LOWER:u16=501;const WRITE_TRIM:u16=502;const WRITE_SENTENCE:u16=503;const WRITE_STATS:u16=504;const REDO:u16=505;const MATCH_CASE:u16=506;const WHOLE_WORD:u16=507;const RECENT_MENU:u16=508;const PRINT:u16=509;const CHOOSE_FONT:u16=510;const EN_CHANGE:u16=0x300;
+const ID_TAB:u16=2000;const ID_EDITOR:u16=900;const ID_FIND:u16=901;const ID_REPLACE:u16=902;const ID_GOTO:u16=903;const FINDPREV:u16=154;const GOTO_ACTION:u16=155;const CHECK_UPDATE:u16=196;const WRITING_MENU:u16=197;const SPELL:u16=198;const AUTO_TOGGLE:u16=199;const WRITE_UPPER:u16=500;const WRITE_LOWER:u16=501;const WRITE_TRIM:u16=502;const WRITE_SENTENCE:u16=503;const WRITE_STATS:u16=504;const REDO:u16=505;const MATCH_CASE:u16=506;const WHOLE_WORD:u16=507;const RECENT_MENU:u16=508;const PRINT:u16=509;const CHOOSE_FONT:u16=510;const DELETE_SELECTION:u16=511;const EN_CHANGE:u16=0x300;
 const NEW:u16=100;const OPEN:u16=101;const SAVE:u16=102;const SAVEAS:u16=103;const CLOSE:u16=104;const EXIT:u16=105;const UNDO:u16=110;const CUT:u16=111;const COPY:u16=112;const PASTE:u16=113;const SELECTALL:u16=114;const FIND:u16=115;const REPLACE:u16=116;const GOTO:u16=117;const WRAP:u16=120;const DARK:u16=121;const FONTPLUS:u16=122;const FONTMINUS:u16=123;const MONO:u16=124;const RESTORE:u16=125;const FORMAT:u16=126;const PREV:u16=130;const NEXT:u16=131;const LEFT:u16=132;const RIGHT:u16=133;const H1:u16=140;const LIST:u16=141;const BOLD:u16=142;const ITALIC:u16=143;const STRIKE:u16=144;const LINK:u16=145;const TABLE:u16=146;const FINDNEXT:u16=150;const REPLACEONE:u16=151;const REPLACEALL:u16=152;const HIDEFIND:u16=153;const FILEMENU:u16=160;const EDITMENU:u16=161;const VIEWMENU:u16=162;const SETMENU:u16=163;const ENC:u16=164;const EOL:u16=165;const E_UTF8:u16=170;const E_BOM:u16=171;const E_LE:u16=172;const E_BE:u16=173;const E_ANSI:u16=174;const L_CRLF:u16=175;const L_LF:u16=176;const L_CR:u16=177;
 #[repr(C)]#[derive(Default,Clone,Copy)]struct Point{x:i32,y:i32}
 #[repr(C)]#[derive(Default,Clone,Copy)]struct Rect{left:i32,top:i32,right:i32,bottom:i32}
@@ -191,6 +191,22 @@ unsafe extern "system" fn button_paint_subclass(h:H,m:u32,wv:W,lv:L,id:usize,_da
         }
     }
     if m==0x82{RemoveWindowSubclass(h,Some(button_paint_subclass),id);}
+    DefSubclassProc(h,m,wv,lv)
+}
+// Route both mouse and keyboard context requests to the owning application.
+// Posting avoids borrowing APP inside a synchronous RichEdit notification.
+unsafe extern "system" fn editor_context_subclass(h:H,m:u32,wv:W,lv:L,id:usize,_data:usize)->L{
+    let context=match m{
+        0x0205=>{ // WM_RBUTTONUP: RichEdit may not generate WM_CONTEXTMENU itself.
+            let mut p=Point{x:(lv as u16 as i16)as i32,y:((lv>>16)as u16 as i16)as i32};
+            ClientToScreen(h,&mut p);Some(((p.y as u16 as usize)<<16|p.x as u16 as usize)as L)
+        },
+        0x007b=>Some(lv), // WM_CONTEXTMENU, including keyboard/assistive technology.
+        WM_KEYDOWN if wv==0x5d||(wv==0x79&&GetKeyState(0x10)<0)=>Some(-1),
+        _=>None
+    };
+    if let Some(point)=context{PostMessageW(GetParent(h),WM_EDITOR_CONTEXT,h as W,point);return 0;}
+    if m==0x82{RemoveWindowSubclass(h,Some(editor_context_subclass),id);}
     DefSubclassProc(h,m,wv,lv)
 }
 fn child(parent:H,class:&str,title:&str,id:u16,style:u32)->H{
@@ -493,7 +509,7 @@ impl App{
         let h=child(self.hwnd,"RICHEDIT50W","",ID_EDITOR,style);if h.is_null(){return None;}
         // Plain text storage prevents pasted rich formatting and OLE content
         // from changing document semantics. Multi-level undo is enabled.
-        if send(h,0x0459,1|8|32,0)!=0{unsafe{DestroyWindow(h);}return None;}
+        if send(h,0x0459,1|8|32,0)!=0||unsafe{SetWindowSubclass(h,Some(editor_context_subclass),2,0)}==0{unsafe{DestroyWindow(h);}return None;}
         send(h,0x0435,0,(MAX_FILE*2)as L); // EM_EXLIMITTEXT
         send(h,0x0452,100,0); // EM_SETUNDOLIMIT
         send(h,WM_SETFONT,self.font as W,0);
@@ -906,6 +922,71 @@ impl App{
     fn toggle_proofing(&self,key:&str,default:u8){
         if let Err(e)=write_pref(key,1-pref(key,default,1)){error(self.hwnd,e);}
     }
+    fn editor_context(&mut self,h:H,point:L){
+        if self.settings_open||self.editors.get(self.s.active).copied()!=Some(h){return;}
+        let source=text(h);
+        let mut p=Point{x:(point as u16 as i16)as i32,y:((point>>16)as u16 as i16)as i32};
+        let mut selected=selection(h);
+        let units=rich_units(h);
+        if point==-1{
+            let caret=text_offsets::to_native(&units,selected.0);
+            p=Point::default();
+            send(h,0x00d6,&mut p as *mut _ as W,caret as L);
+            let mut rect=Rect::default();unsafe{GetClientRect(h,&mut rect);}
+            p.x=p.x.clamp(0,(rect.right-1).max(0));p.y=(p.y+18*self.dpi()/96).clamp(0,(rect.bottom-1).max(0));
+            unsafe{ClientToScreen(h,&mut p);}
+        }else{
+            let mut client=p;unsafe{ScreenToClient(h,&mut client);}
+            let index=send(h,0x00d7,0,&client as *const _ as L);
+            if index>=0{
+                let offset=text_offsets::to_document(&units,index as usize);
+                if selected.0==selected.1||offset<selected.0||offset>=selected.1{
+                    set_selection(h,offset,offset);selected=(offset,offset);
+                }
+            }
+        }
+        unsafe{SetFocus(h);}
+        let mut suggestions=Vec::new();
+        let mut spell_range=None;
+        if pref("spell-check",1,1)!=0&&!self.s.docs[self.s.active].markdown{
+            if let Some((a,b,word))=writing::word_at(&source,selected){
+                if let Ok(checker)=spelling::Checker::open(pref("spelling-language",0,2)){
+                    if let Ok(Some(miss))=checker.first(&word){
+                        if miss.start==0&&miss.end==word.encode_utf16().count(){
+                            if miss.action==2&&!miss.replacement.is_empty(){suggestions.push(miss.replacement);}
+                            if miss.action==3{suggestions.push(String::new());}
+                            for candidate in checker.suggestions(&word).unwrap_or_default(){
+                                if candidate!=word&&!suggestions.contains(&candidate){suggestions.push(candidate);}
+                            }
+                            suggestions.retain(|v|v!=&word&&v.chars().count()<=100&&!v.chars().any(char::is_control));
+                            suggestions.truncate(3);spell_range=Some((a,b));
+                        }
+                    }
+                }
+            }
+        }
+        let mut items:Vec<(i32,String)>=suggestions.iter().enumerate().map(|(i,value)|((10000+i)as i32,if value.is_empty(){"Delete misspelling".into()}else{format!("Replace with: {value}")})).collect();
+        let has_selection=selected.0!=selected.1;
+        let can_undo=send(h,EM_CANUNDO,0,0)!=0;
+        let can_redo=send(h,0x0455,0,0)!=0;
+        let can_paste=send(h,0x0432,13,0)!=0;
+        for (id,label,enabled) in [
+            (UNDO,"Undo\tCtrl+Z",can_undo),(REDO,"Redo\tCtrl+Y",can_redo),
+            (CUT,"Cut\tCtrl+X",has_selection),(COPY,"Copy\tCtrl+C",has_selection),
+            (PASTE,"Paste\tCtrl+V",can_paste),(DELETE_SELECTION,"Delete\tDel",has_selection),
+            (SELECTALL,"Select all\tCtrl+A",!source.is_empty()),(SPELL,"Check spelling\tF7",pref("spell-check",1,1)!=0&&!source.is_empty())
+        ]{items.push((if enabled{id as i32}else{0},label.into()));}
+        let choice=popup_at(self.hwnd,NULL,None,items,Some(p)).unwrap_or(0);
+        if choice==0||self.editors.get(self.s.active).copied()!=Some(h){return;}
+        if choice>=10000{
+            if let (Some(value),Some((a,b)))=(suggestions.get((choice-10000)as usize),spell_range){
+                if text(h)==source&&source.len().saturating_sub(utf16_slice(&source,a,b).len()).saturating_add(value.len())<=MAX_FILE{
+                    set_selection(h,a,b);replace_selection(h,value);self.sync();self.status();
+                }
+            }
+        }else{self.command(choice as u16);}
+        unsafe{SetFocus(h);}
+    }
     fn check_spelling(&mut self){
         if pref("spell-check",1,1)==0{ask(self.hwnd,"Spell check is off. Enable it in Settings.",0x40);return;}
         if self.settings_open{self.show_settings(false);}
@@ -959,7 +1040,7 @@ impl App{
     }).collect();
     themed_menu(self.hwnd,self.button(id),items).unwrap_or(0) as u16
     }
-    fn command(&mut self,mut id:u16)->bool{if id==SETMENU{self.show_settings(true);return false;}if matches!(id,FILEMENU|EDITMENU|VIEWMENU|WRITING_MENU|ENC|EOL){id=self.menu(id);}let i=self.s.active;let h=self.editors[i];match id{MINIMIZE=>{unsafe{ShowWindow(self.hwnd,6);}},MAXIMIZE=>{unsafe{ShowWindow(self.hwnd,if IsZoomed(self.hwnd)!=0{9}else{3});}queue_layout(self.hwnd);},WINDOW_CLOSE=>{unsafe{PostMessageW(self.hwnd,WM_CLOSE,0,0);}},SETTINGS_BACK=>self.show_settings(false),SETTINGS_UP=>{self.settings_offset=self.settings_offset.saturating_sub(1);self.layout();},SETTINGS_DOWN=>{self.settings_offset=self.settings_offset.saturating_add(1);self.layout();},CHECK_UPDATE=>update::check(true),RECENT_MENU=>self.open_recent(),CHOOSE_FONT=>self.choose_font(),PRINT=>self.print_document(),SPELL=>self.check_spelling(),AUTO_TOGGLE=>self.toggle_proofing("autocorrect",0),WRITE_UPPER..=WRITE_STATS=>self.writing_tool(id),IMPORT=>self.import_notepad(false),AUTO_IMPORT=>self.import_notepad(true),NEW=>self.append(Document::default(),None),NEW_MD=>self.append(Document{markdown:true,..Document::default()},None),SAVE_ALL=>{self.sync();let old=self.s.active;for j in 0..self.s.docs.len(){if self.s.docs[j].dirty{self.activate(j);if !self.save(false){break;}}}self.activate(old);},OPEN=>{if let Some(p)=dialog(self.hwnd,false,None){self.open(p);}},SAVE=>{self.save(false);},SAVEAS=>{self.save(true);},CLOSE=>self.close_tab(),EXIT=>return self.quit(),UNDO=>{send(h,EM_UNDO,0,0);self.sync();},REDO=>{send(h,0x0454,0,0);self.sync();},CUT|COPY|PASTE=>{send(h,match id{CUT=>0x300,COPY=>0x301,_=>0x302},0,0);self.sync();},SELECTALL=>select(h,0,usize::MAX),FIND|REPLACE|GOTO=>self.open_search(match id{FIND=>1,REPLACE=>2,_=>3}),GOTO_ACTION=>self.go_to_line(),MATCH_CASE|WHOLE_WORD=>{let(key,default)=if id==MATCH_CASE{("match-case",1)}else{("whole-word",0)};self.toggle_proofing(key,default);unsafe{InvalidateRect(self.button(id),ptr::null(),0);}self.panel_feedback("Search options updated.");},FINDPREV|FINDNEXT|REPLACEONE|REPLACEALL=>{if self.find_mode==0||self.find_mode==3{self.open_search(1);}self.search(id);},HIDEFIND=>{self.find_mode=0;self.layout();unsafe{SetFocus(h);}},WRAP=>self.toggle_wrap(),DARK=>self.change_theme(if self.s.dark{1}else{2}),GLASS=>{let enabled=!self.glass;match save_glass_preference(enabled){Ok(())=>{self.glass=enabled;self.fonts();},Err(e)=>error(self.hwnd,e)}},FONTPLUS|FONTMINUS=>{self.s.font_size=(self.s.font_size as i32+if id==FONTPLUS{1}else{-1}).clamp(8,36)as u16;self.fonts();},MONO=>self.toggle_mono(),RESTORE=>self.s.restore=!self.s.restore,FORMAT=>{self.s.docs[i].markdown=!self.s.docs[i].markdown;self.refresh_proofing();},TAB_PREV=>self.scroll_tabs(-1),TAB_NEXT=>self.scroll_tabs(1),PREV|NEXT=>{self.sync();let n=if id==PREV{i.saturating_sub(1)}else{(i+1).min(self.s.docs.len()-1)};self.activate(n);},LEFT|RIGHT=>{self.sync();let n=if id==LEFT{i.saturating_sub(1)}else{(i+1).min(self.s.docs.len()-1)};self.s.docs.swap(i,n);self.editors.swap(i,n);self.baseline.swap(i,n);self.s.active=n;self.rebuild_tabs();self.activate(n);},H1|LIST|BOLD|ITALIC|STRIKE|LINK|TABLE=>self.format(id),E_UTF8..=E_ANSI=>{self.s.docs[i].encoding=[Encoding::Utf8,Encoding::Utf8Bom,Encoding::Utf16Le,Encoding::Utf16Be,Encoding::Windows1252][(id-E_UTF8)as usize];self.s.docs[i].dirty=true;self.update_tab(i);},L_CRLF..=L_CR=>{self.s.docs[i].ending=[Ending::CrLf,Ending::Lf,Ending::Cr][(id-L_CRLF)as usize];self.s.docs[i].dirty=true;self.update_tab(i);},_ if id>=ID_SETTING&&((id-ID_SETTING)as usize)<SETTINGS.len()=>self.setting((id-ID_SETTING)as usize),_ if id>=ID_TAB_CLOSE&&((id-ID_TAB_CLOSE)as usize)<self.s.docs.len()=>{self.sync();self.activate((id-ID_TAB_CLOSE)as usize);self.close_tab();},_ if id>=ID_TAB&&((id-ID_TAB)as usize)<self.s.docs.len()=>{self.sync();self.activate((id-ID_TAB)as usize);},_=>return false}self.changed=true;self.status();false}
+    fn command(&mut self,mut id:u16)->bool{if id==SETMENU{self.show_settings(true);return false;}if matches!(id,FILEMENU|EDITMENU|VIEWMENU|WRITING_MENU|ENC|EOL){id=self.menu(id);}let i=self.s.active;let h=self.editors[i];match id{MINIMIZE=>{unsafe{ShowWindow(self.hwnd,6);}},MAXIMIZE=>{unsafe{ShowWindow(self.hwnd,if IsZoomed(self.hwnd)!=0{9}else{3});}queue_layout(self.hwnd);},WINDOW_CLOSE=>{unsafe{PostMessageW(self.hwnd,WM_CLOSE,0,0);}},SETTINGS_BACK=>self.show_settings(false),SETTINGS_UP=>{self.settings_offset=self.settings_offset.saturating_sub(1);self.layout();},SETTINGS_DOWN=>{self.settings_offset=self.settings_offset.saturating_add(1);self.layout();},CHECK_UPDATE=>update::check(true),RECENT_MENU=>self.open_recent(),CHOOSE_FONT=>self.choose_font(),PRINT=>self.print_document(),SPELL=>self.check_spelling(),AUTO_TOGGLE=>self.toggle_proofing("autocorrect",0),WRITE_UPPER..=WRITE_STATS=>self.writing_tool(id),IMPORT=>self.import_notepad(false),AUTO_IMPORT=>self.import_notepad(true),NEW=>self.append(Document::default(),None),NEW_MD=>self.append(Document{markdown:true,..Document::default()},None),SAVE_ALL=>{self.sync();let old=self.s.active;for j in 0..self.s.docs.len(){if self.s.docs[j].dirty{self.activate(j);if !self.save(false){break;}}}self.activate(old);},OPEN=>{if let Some(p)=dialog(self.hwnd,false,None){self.open(p);}},SAVE=>{self.save(false);},SAVEAS=>{self.save(true);},CLOSE=>self.close_tab(),EXIT=>return self.quit(),UNDO=>{send(h,EM_UNDO,0,0);self.sync();},REDO=>{send(h,0x0454,0,0);self.sync();},CUT|COPY|PASTE=>{send(h,match id{CUT=>0x300,COPY=>0x301,_=>0x302},0,0);self.sync();},SELECTALL=>select(h,0,usize::MAX),DELETE_SELECTION=>{let(a,b)=selection(h);if a!=b{replace_selection(h,"");self.sync();}},FIND|REPLACE|GOTO=>self.open_search(match id{FIND=>1,REPLACE=>2,_=>3}),GOTO_ACTION=>self.go_to_line(),MATCH_CASE|WHOLE_WORD=>{let(key,default)=if id==MATCH_CASE{("match-case",1)}else{("whole-word",0)};self.toggle_proofing(key,default);unsafe{InvalidateRect(self.button(id),ptr::null(),0);}self.panel_feedback("Search options updated.");},FINDPREV|FINDNEXT|REPLACEONE|REPLACEALL=>{if self.find_mode==0||self.find_mode==3{self.open_search(1);}self.search(id);},HIDEFIND=>{self.find_mode=0;self.layout();unsafe{SetFocus(h);}},WRAP=>self.toggle_wrap(),DARK=>self.change_theme(if self.s.dark{1}else{2}),GLASS=>{let enabled=!self.glass;match save_glass_preference(enabled){Ok(())=>{self.glass=enabled;self.fonts();},Err(e)=>error(self.hwnd,e)}},FONTPLUS|FONTMINUS=>{self.s.font_size=(self.s.font_size as i32+if id==FONTPLUS{1}else{-1}).clamp(8,36)as u16;self.fonts();},MONO=>self.toggle_mono(),RESTORE=>self.s.restore=!self.s.restore,FORMAT=>{self.s.docs[i].markdown=!self.s.docs[i].markdown;self.refresh_proofing();},TAB_PREV=>self.scroll_tabs(-1),TAB_NEXT=>self.scroll_tabs(1),PREV|NEXT=>{self.sync();let n=if id==PREV{i.saturating_sub(1)}else{(i+1).min(self.s.docs.len()-1)};self.activate(n);},LEFT|RIGHT=>{self.sync();let n=if id==LEFT{i.saturating_sub(1)}else{(i+1).min(self.s.docs.len()-1)};self.s.docs.swap(i,n);self.editors.swap(i,n);self.baseline.swap(i,n);self.s.active=n;self.rebuild_tabs();self.activate(n);},H1|LIST|BOLD|ITALIC|STRIKE|LINK|TABLE=>self.format(id),E_UTF8..=E_ANSI=>{self.s.docs[i].encoding=[Encoding::Utf8,Encoding::Utf8Bom,Encoding::Utf16Le,Encoding::Utf16Be,Encoding::Windows1252][(id-E_UTF8)as usize];self.s.docs[i].dirty=true;self.update_tab(i);},L_CRLF..=L_CR=>{self.s.docs[i].ending=[Ending::CrLf,Ending::Lf,Ending::Cr][(id-L_CRLF)as usize];self.s.docs[i].dirty=true;self.update_tab(i);},_ if id>=ID_SETTING&&((id-ID_SETTING)as usize)<SETTINGS.len()=>self.setting((id-ID_SETTING)as usize),_ if id>=ID_TAB_CLOSE&&((id-ID_TAB_CLOSE)as usize)<self.s.docs.len()=>{self.sync();self.activate((id-ID_TAB_CLOSE)as usize);self.close_tab();},_ if id>=ID_TAB&&((id-ID_TAB)as usize)<self.s.docs.len()=>{self.sync();self.activate((id-ID_TAB)as usize);},_=>return false}self.changed=true;self.status();false}
     fn draw_tab_close(&self,d:&DrawItem,i:usize){
         let Some(doc)=self.s.docs.get(i)else{return;};
         let active=i==self.s.active;let pressed=d.item_state&1!=0;
@@ -1488,6 +1569,7 @@ fn register_scrollbar(inst:H)->bool{
 unsafe extern "system" fn wnd(hwnd:H,m:u32,wv:W,lv:L)->L{
     if m==WM_CREATE{return 0;}
     if m==WM_COPYDATA{return receive_path(lv);}
+    if m==0x007b&&rich(wv as H)&&IsChild(hwnd,wv as H)!=0{PostMessageW(hwnd,WM_EDITOR_CONTEXT,wv,lv);return 0;}
     if m==0x104&&wv==0x73{PostMessageW(hwnd,WM_CLOSE,0,0);return 0;}
     if m==WM_MOUSEWHEEL{PostMessageW(hwnd,WM_ROUTE_WHEEL,wv,lv);return 0;}
     if m==WM_SIZE{if wv!=1{queue_layout(hwnd);}return 0;}
@@ -1515,7 +1597,7 @@ unsafe extern "system" fn wnd(hwnd:H,m:u32,wv:W,lv:L)->L{
         // Defer that draw rather than letting the system paint a white button.
         if m==WM_DRAWITEM&&lv!=0{let item=&*(lv as *const DrawItem);PostMessageW(hwnd,WM_REPAINT_CONTROL,item.hwnd as W,0);return Some(1);}
         return None
-    };let Some(a)=a.as_mut()else{return None};match m{WM_ROUTE_WHEEL=>{a.wheel(wv,lv);Some(0)},WM_RELAYOUT=>{LAYOUT_PENDING.with(|v|v.set(false));if IsIconic(hwnd)==0{a.layout();a.status();repaint_all(hwnd);}Some(0)},WM_COMMAND=>{let id=(wv&0xffff)as u16;let code=(wv>>16)as u16;if id==ID_EDITOR{if code==EN_CHANGE&&a.editors.get(a.s.active).copied()==Some(lv as H){a.sync();a.status();}else if code==0x602&&!a.scrollbar.is_null(){update_scroll(a.scrollbar,a.editors[a.s.active]);}}else if matches!(id,ID_FIND|ID_REPLACE|ID_GOTO){if code==EN_CHANGE{a.panel_feedback(if a.find_mode==3{"Enter a document line number."}else{"Enter: next · Shift+Enter: previous"});}}else{PostMessageW(hwnd,WM_RUN_COMMAND,id as W,lv);}Some(0)},WM_RUN_COMMAND=>{if a.command(wv as u16){DestroyWindow(hwnd);}Some(0)},WM_TIMER=>{let pending=PENDING_PATHS.with(|q|std::mem::take(&mut *q.borrow_mut()));for path in pending{if a.settings_open{a.show_settings(false);}a.open(path);}if a.theme==0&&a.ticks%20==0{let dark=system_dark();if a.s.dark!=dark{a.s.dark=dark;a.fonts();}}if let Some(event)=update::poll(){if a.update_event(event){DestroyWindow(hwnd);return Some(0);}}a.status();a.ticks+=1;if a.ticks>=20{a.ticks=0;a.persist(false);}Some(0)},WM_DRAWITEM=>{if lv!=0{let d=&*(lv as *const DrawItem);buffered(d.dc,d.rect,|dc|{let item=DrawItem{ctl_type:d.ctl_type,ctl_id:d.ctl_id,item_id:d.item_id,item_action:d.item_action,item_state:d.item_state,hwnd:d.hwnd,dc,rect:d.rect,item_data:d.item_data};paint(dc,item.rect,palette().bar());a.draw(&item);});}Some(1)},WM_DROPFILES=>{let drop=wv as H;let count=DragQueryFileW(drop,u32::MAX,ptr::null_mut(),0);for i in 0..count.min(MAX_TABS as u32){let n=DragQueryFileW(drop,i,ptr::null_mut(),0);if n>0&&n<32768{let mut b=vec![0u16;n as usize+1];DragQueryFileW(drop,i,b.as_mut_ptr(),b.len()as u32);a.open(PathBuf::from(std::ffi::OsString::from_wide(&b[..n as usize])));}}DragFinish(drop);Some(0)},WM_CLOSE=>{if a.quit(){DestroyWindow(hwnd);}Some(0)},_=>None}});
+    };let Some(a)=a.as_mut()else{return None};match m{WM_EDITOR_CONTEXT=>{a.editor_context(wv as H,lv);Some(0)},WM_ROUTE_WHEEL=>{a.wheel(wv,lv);Some(0)},WM_RELAYOUT=>{LAYOUT_PENDING.with(|v|v.set(false));if IsIconic(hwnd)==0{a.layout();a.status();repaint_all(hwnd);}Some(0)},WM_COMMAND=>{let id=(wv&0xffff)as u16;let code=(wv>>16)as u16;if id==ID_EDITOR{if code==EN_CHANGE&&a.editors.get(a.s.active).copied()==Some(lv as H){a.sync();a.status();}else if code==0x602&&!a.scrollbar.is_null(){update_scroll(a.scrollbar,a.editors[a.s.active]);}}else if matches!(id,ID_FIND|ID_REPLACE|ID_GOTO){if code==EN_CHANGE{a.panel_feedback(if a.find_mode==3{"Enter a document line number."}else{"Enter: next · Shift+Enter: previous"});}}else{PostMessageW(hwnd,WM_RUN_COMMAND,id as W,lv);}Some(0)},WM_RUN_COMMAND=>{if a.command(wv as u16){DestroyWindow(hwnd);}Some(0)},WM_TIMER=>{let pending=PENDING_PATHS.with(|q|std::mem::take(&mut *q.borrow_mut()));for path in pending{if a.settings_open{a.show_settings(false);}a.open(path);}if a.theme==0&&a.ticks%20==0{let dark=system_dark();if a.s.dark!=dark{a.s.dark=dark;a.fonts();}}if let Some(event)=update::poll(){if a.update_event(event){DestroyWindow(hwnd);return Some(0);}}a.status();a.ticks+=1;if a.ticks>=20{a.ticks=0;a.persist(false);}Some(0)},WM_DRAWITEM=>{if lv!=0{let d=&*(lv as *const DrawItem);buffered(d.dc,d.rect,|dc|{let item=DrawItem{ctl_type:d.ctl_type,ctl_id:d.ctl_id,item_id:d.item_id,item_action:d.item_action,item_state:d.item_state,hwnd:d.hwnd,dc,rect:d.rect,item_data:d.item_data};paint(dc,item.rect,palette().bar());a.draw(&item);});}Some(1)},WM_DROPFILES=>{let drop=wv as H;let count=DragQueryFileW(drop,u32::MAX,ptr::null_mut(),0);for i in 0..count.min(MAX_TABS as u32){let n=DragQueryFileW(drop,i,ptr::null_mut(),0);if n>0&&n<32768{let mut b=vec![0u16;n as usize+1];DragQueryFileW(drop,i,b.as_mut_ptr(),b.len()as u32);a.open(PathBuf::from(std::ffi::OsString::from_wide(&b[..n as usize])));}}DragFinish(drop);Some(0)},WM_CLOSE=>{if a.quit(){DestroyWindow(hwnd);}Some(0)},_=>None}});
     if m==WM_DESTROY{KillTimer(hwnd,1);PostQuitMessage(0);return 0;}result.unwrap_or_else(||DefWindowProcW(hwnd,m,wv,lv))
 }
 fn shortcut(msg:&Msg)->Option<u16>{if msg.message!=WM_KEYDOWN{return None;}let ctrl=unsafe{GetKeyState(0x11)<0};let shift=unsafe{GetKeyState(0x10)<0};let alt=unsafe{GetKeyState(0x12)<0};if SETTINGS_VISIBLE.with(Cell::get){return if msg.wParam==27{Some(SETTINGS_BACK)}else{None};}if !ctrl{return if msg.wParam==0x76{Some(SPELL)}else if msg.wParam==0x72{Some(if shift{FINDPREV}else{FINDNEXT})}else if msg.wParam==27&&SEARCH_PANEL.with(|p|p.borrow().mode!=0){Some(HIDEFIND)}else{None};}match msg.wParam{0x4e=>Some(NEW),0x4f=>Some(OPEN),0x50=>Some(PRINT),0x53=>Some(if alt{SAVE_ALL}else if shift{SAVEAS}else{SAVE}),0x57=>Some(if shift{WINDOW_CLOSE}else{CLOSE}),0x46=>Some(FIND),0x48=>Some(REPLACE),0x47=>Some(GOTO),0x41=>Some(SELECTALL),0x5a=>Some(if shift{REDO}else{UNDO}),0x59=>Some(REDO),0xbb|0x6b=>Some(FONTPLUS),0xbd|0x6d=>Some(FONTMINUS),0x09=>Some(if shift{PREV}else{NEXT}),_=>None}}
@@ -1635,6 +1717,21 @@ unsafe fn smoke_step(hwnd:H,step:usize){
                 set(h,"😀\r\nhello\r\n");assert_eq!(text(h),"😀\r\nhello\r\n");select(h,4,9);assert_eq!(selection(h),(4,9));replace_selection(h,"world");assert_eq!(text(h),"😀\r\nworld\r\n");let old=h;a.toggle_wrap();assert_eq!(a.editors[0],old);assert_eq!(text(h),"😀\r\nworld\r\n");send(h,EM_UNDO,0,0);assert_eq!(text(h),"😀\r\nhello\r\n");rich_proofing(h,true);assert_ne!(send(h,0x0479,0,0)&0x0800,0);rich_proofing(h,false);assert_eq!(send(h,0x0479,0,0)&0x0800,0);a.refresh_proofing();
                 assert_eq!(size_of::<GetTextEx>(),28);assert_eq!(size_of::<LogFont>(),92);assert_eq!(size_of::<ChooseFont>(),104);assert_eq!(size_of::<PrintDialog>(),120);
                 set(h,"CAT catfish cat");select(h,0,0);write_pref("match-case",0).unwrap();write_pref("whole-word",1).unwrap();a.open_search(2);set(a.find,"cat");set(a.replacement,"dog");a.search(REPLACEALL);assert_eq!(text(h),"dog catfish dog");a.find_mode=0;a.layout();set(h,"second synthetic tab");select(h,0,0);a.sync();});
+            let edit=APP.with(|c|c.borrow().as_ref().unwrap().editors[0]);
+            CONTEXT_TEST_CHOICE.with(|v|v.set(Some(SELECTALL as i32)));
+            send(edit,0x0205,0,10|(10<<16)); // actual right-button release on RichEdit
+        },
+        17=>{
+            let edit=APP.with(|c|c.borrow().as_ref().unwrap().editors[0]);
+            assert_eq!(selection(edit),(0,"second synthetic tab".encode_utf16().count()));
+            CONTEXT_TEST_CHOICE.with(|v|v.set(Some(DELETE_SELECTION as i32)));
+            send(edit,0x007b,edit as W,-1); // keyboard context menu
+        },
+        18=>{
+            let edit=APP.with(|c|c.borrow().as_ref().unwrap().editors[0]);
+            assert_eq!(text(edit),"");
+            send(edit,EM_UNDO,0,0);assert_eq!(text(edit),"second synthetic tab");
+            select(edit,0,0);APP.with(|c|c.borrow_mut().as_mut().unwrap().sync());
             send(hwnd,WM_CLOSE,0,0);return;
         },
         _=>panic!("invalid smoke step")
@@ -1647,7 +1744,7 @@ struct Popup {
     hwnd:H, owner:H, items:Vec<(i32,String)>, message:Option<String>,
     selected:usize, result:Option<i32>, font:H, dpi:i32, width:i32,height:i32
 }
-thread_local!{static POPUP:RefCell<Option<Popup>>=const{RefCell::new(None)};}
+thread_local!{static POPUP:RefCell<Option<Popup>>=const{RefCell::new(None)};static CONTEXT_TEST_CHOICE:Cell<Option<i32>>=const{Cell::new(None)};}
 fn popup_rect(p:&Popup,i:usize)->Rect{
     let sc=|n:i32|n*p.dpi/96;
     if p.message.is_some(){
@@ -1674,17 +1771,17 @@ unsafe extern "system" fn popup_wnd(hwnd:H,m:u32,wv:W,lv:L)->L{
                 let old=SelectObject(dc,p.font);SetTextColor(dc,colors.fg());SetBkMode(dc,1);
                 DrawTextW(dc,w(message).as_ptr(),-1,&mut r,0x10|0x800);SelectObject(dc,old);
             }
-            for (i,(_,label)) in p.items.iter().enumerate(){
+            for (i,(id,label)) in p.items.iter().enumerate(){
                 let r=popup_rect(p,i);
-                if p.selected==i||p.message.is_some(){
+                if (*id!=0&&p.selected==i)||p.message.is_some(){
                     let fill=if p.selected==i{if colors.dark{color(61,74,94)}else{color(204,221,244)}}else{colors.bg()};
                     rounded(dc,r,fill,sc(7));
                 }
                 if p.message.is_some(){draw_label(dc,p.font,label,r,colors.fg(),true);}
                 else{
                     let (name,key)=label.split_once('\t').unwrap_or((label.as_str(),""));
-                    let text_rect=Rect{left:r.left+sc(12),right:r.right-sc(112),..r};
-                    draw_label(dc,p.font,name,text_rect,colors.fg(),false);
+                    let text_rect=Rect{left:r.left+sc(12),right:r.right-sc(if key.is_empty(){12}else{112}),..r};
+                    draw_label(dc,p.font,name,text_rect,if *id==0{colors.muted()}else{colors.fg()},false);
                     let mut kr=Rect{left:r.right-sc(112),right:r.right-sc(10),..r};
                     let old=SelectObject(dc,p.font);SetTextColor(dc,colors.muted());SetBkMode(dc,1);
                     DrawTextW(dc,w(key).as_ptr(),-1,&mut kr,2|4|0x20|0x800);SelectObject(dc,old);
@@ -1699,12 +1796,12 @@ unsafe extern "system" fn popup_wnd(hwnd:H,m:u32,wv:W,lv:L)->L{
             match m{
                 WM_MOUSEMOVE=>{if let Some(i)=popup_hit(p,x,y){if p.selected!=i{p.selected=i;InvalidateRect(hwnd,ptr::null(),0);}}},
                 WM_LBUTTONDOWN=>{if popup_hit(p,x,y).is_none()&&p.message.is_none(){p.result=Some(0);}},
-                WM_LBUTTONUP=>{if let Some(i)=popup_hit(p,x,y){p.result=Some(p.items[i].0);}},
+                WM_LBUTTONUP=>{if let Some(i)=popup_hit(p,x,y){if p.items[i].0!=0{p.result=Some(p.items[i].0);}}},
                 WM_KEYDOWN=>match wv{
                     27=>p.result=Some(if p.message.is_some(){2}else{0}),
-                    13|32=>p.result=p.items.get(p.selected).map(|x|x.0),
-                    9|39|40=>{p.selected=(p.selected+1)%p.items.len().max(1);InvalidateRect(hwnd,ptr::null(),0);},
-                    37|38=>{p.selected=(p.selected+p.items.len().saturating_sub(1))%p.items.len().max(1);InvalidateRect(hwnd,ptr::null(),0);},
+                    13|32=>p.result=p.items.get(p.selected).filter(|x|x.0!=0).map(|x|x.0),
+                    9|39|40=>{for _ in 0..p.items.len(){p.selected=(p.selected+1)%p.items.len().max(1);if p.items[p.selected].0!=0{break;}}InvalidateRect(hwnd,ptr::null(),0);},
+                    37|38=>{for _ in 0..p.items.len(){p.selected=(p.selected+p.items.len().saturating_sub(1))%p.items.len().max(1);if p.items[p.selected].0!=0{break;}}InvalidateRect(hwnd,ptr::null(),0);},
                     _=>{}
                 },
                 WM_CLOSE=>p.result=Some(if p.message.is_some(){2}else{0}),
@@ -1733,7 +1830,8 @@ fn themed_dialog(owner:H,message:&str,flags:u32)->Option<i32>{
     };
     popup(owner,NULL,Some(message.to_owned()),items)
 }
-fn popup(owner:H,anchor:H,message:Option<String>,items:Vec<(i32,String)>)->Option<i32>{
+fn popup(owner:H,anchor:H,message:Option<String>,items:Vec<(i32,String)>)->Option<i32>{popup_at(owner,anchor,message,items,None)}
+fn popup_at(owner:H,anchor:H,message:Option<String>,items:Vec<(i32,String)>,position:Option<Point>)->Option<i32>{
     if POPUP.with(|p|p.borrow().is_some()){return None;}
     unsafe{
         let dpi=GetDpiForWindow(owner).max(96)as i32;let sc=|n:i32|n*dpi/96;
@@ -1750,7 +1848,7 @@ fn popup(owner:H,anchor:H,message:Option<String>,items:Vec<(i32,String)>)->Optio
             SelectObject(dc,old);ReleaseDC(owner,dc);
             (r.bottom+sc(126)).clamp(sc(176),(bounds.work.bottom-bounds.work.top-sc(20)).max(sc(176)))
         }else{sc(10+items.len()as i32*32)};
-        let (mut x,mut y)=if dialog{((outer.left+outer.right-width)/2,(outer.top+outer.bottom-height)/2)}else{
+        let (mut x,mut y)=if dialog{((outer.left+outer.right-width)/2,(outer.top+outer.bottom-height)/2)}else if let Some(p)=position{(p.x,p.y)}else{
             let mut r=Rect::default();GetWindowRect(anchor,&mut r);(r.left,if r.bottom+height>bounds.work.bottom{r.top-height}else{r.bottom})
         };
         x=x.clamp(bounds.work.left,(bounds.work.right-width).max(bounds.work.left));
@@ -1760,9 +1858,17 @@ fn popup(owner:H,anchor:H,message:Option<String>,items:Vec<(i32,String)>)->Optio
         let rounded=2i32;DwmSetWindowAttribute(hwnd,33,(&rounded as *const i32).cast(),4);
         let border=palette().divider();DwmSetWindowAttribute(hwnd,34,(&border as *const u32).cast(),4);
         let old_focus=GetFocus();
-        POPUP.with(|p|*p.borrow_mut()=Some(Popup{hwnd,owner,items,message,selected:0,result:None,font,dpi,width,height}));
+        let selected=items.iter().position(|x|x.0!=0).unwrap_or(0);
+        POPUP.with(|p|*p.borrow_mut()=Some(Popup{hwnd,owner,items,message,selected,result:None,font,dpi,width,height}));
         EnableWindow(owner,0);ShowWindow(hwnd,5);SetActiveWindow(hwnd);SetFocus(hwnd);InvalidateRect(hwnd,ptr::null(),0);UpdateWindow(hwnd);
         if !dialog{SetCapture(hwnd);}
+        // Exercise the actual popup dispatch in the isolated GUI smoke test.
+        if TEST_ROOT.with(|r|r.borrow().is_some())&&position.is_some(){
+            if let Some(choice)=CONTEXT_TEST_CHOICE.with(|v|v.replace(None)){
+                POPUP.with(|v|{let mut v=v.borrow_mut();let p=v.as_mut().unwrap();p.selected=p.items.iter().position(|i|i.0==choice).expect("context menu command missing");});
+                PostMessageW(hwnd,WM_KEYDOWN,13,0);
+            }else{PostMessageW(hwnd,WM_KEYDOWN,27,0);}
+        }
         let mut msg:Msg=std::mem::zeroed();let mut quit=None;
         loop{
             if POPUP.with(|p|p.borrow().as_ref().is_none_or(|p|p.result.is_some())){break;}

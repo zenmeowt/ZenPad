@@ -1,9 +1,9 @@
-# What's new in ZenPad v0.1.17
+# What's new in ZenPad v0.1.18
 
-- Native RichEdit engine, live spelling flags, in-place word wrap and multi-level undo/redo from v0.1.16.
-- Add Match case and Whole word controls to Find and Replace.
-- Add private local recent-file history with clear and disable options.
-- Add Windows font chooser and native printing for full documents or selected text.
-- Correct the RichEdit text retrieval ABI to match the Windows SDK.
+- Restore the editor right-click context menu, styled for the active theme.
+- Add Undo, Redo, Cut, Copy, Paste, Delete, Select all and Check spelling with relevant unavailable actions disabled.
+- Show installed Windows dictionary suggestions for the clicked or selected misspelled word.
+- Support Shift+F10 and the keyboard context-menu key.
+- Add GUI regression coverage for actual right-click routing, selection, deletion and undo.
 
-No AI integration. Physical printing, actual red underlines and desktop appearance require manual verification. Page setup, separate windows and visual Markdown are not yet implemented.
+Native dictionary suggestions depend on installed Windows typing features. Experimental release; unsigned binaries.

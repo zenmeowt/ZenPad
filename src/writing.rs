@@ -44,3 +44,36 @@ pub fn statistics(text:&str)->(usize,usize,usize){(text.split_whitespace().count
     #[test]fn ranges(){assert_eq!(check_scope("😀 hello wrld",(3,8)),Some((3,"hello".into())));assert!(check_scope("😀",(1,2)).is_none());assert_eq!(check_scope("teh next",(3,3)),Some((3," next".into())));assert!(check_scope("teh",(3,3)).is_none());}
     #[test]fn local_transforms(){assert_eq!(transform("  x \t\r\n  y  ",2),"  x\r\n  y");assert_eq!(transform("hello. world!",3),"Hello. World!");assert_eq!(transform("ß",0),"SS");assert_eq!(statistics("one two\r\nthree"),(3,14,2));}
 }
+
+/** Find a single word using canonical UTF-16 selection offsets. */
+pub fn word_at(source:&str,selection:(usize,usize))->Option<(usize,usize,String)>{
+    let mut start=0usize;let mut end=0usize;let mut byte=0usize;let mut offset=0usize;let mut in_word=false;
+    let mut found=None;
+    for (i,c) in source.char_indices().chain(std::iter::once((source.len(),' '))){
+        let word=c.is_alphabetic()||(in_word&&matches!(c,'\''|'’'));
+        if word{
+            if !in_word{start=offset;byte=i;in_word=true;}
+            end=offset+c.len_utf16();
+        }else if in_word{
+            let (a,b)=selection;
+            if (a==b&&a>=start&&a<=end)||(a==start&&b==end){
+                let value=&source[byte..i];
+                if value.chars().count()>=2&&value.encode_utf16().count()<=64{
+                    found=Some((start,end,value.to_owned()));break;
+                }
+            }
+            in_word=false;
+            if selection.0<offset{break;}
+        }
+        offset+=c.len_utf16();
+    }
+    found
+}
+#[cfg(test)]
+#[test]
+fn context_word_utf16(){
+    assert_eq!(word_at("😀 hello wrld",(10,10)),Some((9,13,"wrld".into())));
+    assert_eq!(word_at("hello world",(0,5)),Some((0,5,"hello".into())));
+    assert!(word_at("hello world",(0,11)).is_none());
+    assert!(word_at("  ",(1,1)).is_none());
+}
