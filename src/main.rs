@@ -7,6 +7,8 @@ fn main() {
         let mut session = zenpad::Session::default();
         session.docs[0].text = "ZenPad\r\nUnicode: 日本".into();
         let ok = session.serialize().ok().and_then(|bytes| zenpad::Session::deserialize(&bytes).ok()).as_ref() == Some(&session);
+        #[cfg(windows)]
+        let ok = ok && win::icon_available();
         std::process::exit(if ok { 0 } else { 1 });
     }
     #[cfg(windows)]

@@ -4,12 +4,14 @@ An independent native Windows text editor inspired by modern Windows 11 Notepad.
 
 ## Features in source
 
-- Dark/light editor and owner-drawn tab/toolbar buttons; native window frame, status bar and dialogs.
+- Dark/light editor, integrated native tab/title bar, compact formatting controls, custom caption buttons, status bar and native dialogs.
+- Original multi-resolution ZenPad icon embedded in the executable, window and setup program; vector reference in `assets/ZenPad.svg`.
 - Multiple documents, tab scrolling, keyboard/menu reordering, unsaved indicators, new/open/save/save as/close, drop files, and command-line file opening.
 - Native text selection, clipboard, undo, wrap, zoom, monospace/Segoe UI font, case-sensitive find/replace and go-to-line.
 - Markdown **source** formatting: headings, bullets, bold, italic, strike, links, table template.
 - UTF-8, UTF-8 BOM, UTF-16 LE/BE with BOM, Windows-1252 fallback. CRLF/LF/CR selection. Mixed endings are detected and must be explicitly converted before saving.
 - Bounded local session recovery, UTF-16 selection offsets, per-tab text controls, single-instance guard, atomic saves and warning on detected external change.
+- Explorer file associations and optional Open with ZenPad right-click verb for supported text formats; second launches forward paths to the existing tabbed instance.
 - Portable binary and optional per-user Inno Setup installer build workflow. The main branch publishes a versioned experimental prerelease after successful CI. Existing release assets are not overwritten.
 
 ## Build
@@ -24,13 +26,17 @@ Start-Process .\target\release\zenpad.exe -Wait
 
 GitHub Actions runs core tests on Windows and Ubuntu, compiles Windows native code, invokes a noninteractive executable self-test, and prepares installer/portable artifacts when successful. No compiler was available when the source was authored. Do not treat this as a verified release; inspect the actual CI run and perform Windows manual tests first.
 
+## Windows file associations
+
+Install with `ZenPad-Setup-x64.exe`. To make it the default editor for a file type, right-click a file, choose **Open with → Choose another app → ZenPad → Always**, or use **Settings → Apps → Default apps → ZenPad**. Choose each extension individually. The optional **Open with ZenPad** context-menu command is registered for text formats; on Windows 11 it may appear under **Show more options**. No default app is overwritten automatically. The portable executable can be selected manually with Open with but does not register the installer integration. The installer removes its own registrations on uninstall.
+
 ## Recovery and data protection
 
 Recovery snapshots are local in `%LOCALAPPDATA%\ZenPad\session.bin`, including open document contents; do not enable restoration on a shared account if those contents are sensitive. Turning restoration off stores settings only and prompts before closing unsaved tabs at exit. The app never sends data anywhere. Files are limited to 16 MiB, recovery to 64 MiB and tabs to 64. If recovery cannot be saved, the app warns before closing. Temporary save files are created beside the destination and atomically renamed. External edits are checked before overwriting, but simultaneous writes by another program remain a possible race. A recovered dirty document prompts before overwriting an existing file.
 
 ## Known gaps / manual verification
 
-The screenshot is a layout reference, not a pixel-identical reproduction. The native title bar is separate and buttons use text labels. No drag-to-reorder, multi-window drag, visual rich Markdown editing, redo stack, spellcheck, line-number gutter, automatic system-theme following, arbitrary font picker, file association registration, full ANSI code-page selection, search regex/case-insensitive mode, or unlimited/virtualized large-file editing. No Copilot/account/cloud features. Native edit controls may normalize line endings internally; selection column is based on control offsets, including wrapping. Changing word wrap recreates the editor and loses undo history. No Windows interactive checks have been performed. RAM/startup goals are not measured.
+The screenshot is a layout reference, not a pixel-identical reproduction. The integrated custom native title bar intentionally omits Windows 11 Snap Layout hover integration; native popup menus may not fully match dark mode. Formatting controls edit Markdown source, not visual rich text. No drag-to-reorder, multi-window drag, visual rich Markdown editing, redo stack, spellcheck, line-number gutter, automatic system-theme following, arbitrary font picker, full ANSI code-page selection, search regex/case-insensitive mode, or unlimited/virtualized large-file editing. No Copilot/account/cloud features. Native edit controls may normalize line endings internally; selection column is based on control offsets, including wrapping. Changing word wrap recreates the editor and loses undo history. Windows CI checks compilation, core tests, the embedded icon and silent installer registration/cleanup. Interactive GUI, multi-launch handoff, default selection and actual appearance remain manual verification items. RAM/startup goals are not measured.
 
 ### Manual acceptance checks
 

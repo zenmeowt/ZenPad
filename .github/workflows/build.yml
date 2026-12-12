@@ -29,10 +29,25 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/release/zenpad.exe dist/ZenPad.exe
+          $icons = @(Get-ChildItem target/release/build -Recurse -Filter ZenPad.ico)
+          if ($icons.Count -ne 1) { throw 'Expected exactly one generated icon' }
+          Copy-Item $icons[0].FullName dist/ZenPad.ico
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
           if (!(Test-Path $iscc)) { throw 'Inno Setup 6 is required on the Windows runner' }
           & $iscc installer/ZenPad.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer compile failed' }
+          # Verify per-user registration and cleanup without launching the GUI.
+          $setup = Start-Process dist/ZenPad-Setup-x64.exe -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=contextmenu' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw 'Silent install failed' }
+          $installed = Join-Path $env:LOCALAPPDATA 'Programs\ZenPad'
+          if (!(Test-Path (Join-Path $installed 'ZenPad.exe'))) { throw 'Installed executable missing' }
+          $registered = Get-ItemPropertyValue 'HKCU:\Software\RegisteredApplications' -Name 'ZenPad'
+          if ($registered -ne 'Software\ZenPad\Capabilities') { throw 'Default Apps registration missing' }
+          $verb = Get-Item 'HKCU:\Software\Classes\SystemFileAssociations\.txt\shell\ZenPad.Open\command'
+          if ($verb.GetValue('') -notlike '*ZenPad.exe*"%1"') { throw 'Context menu command incorrect' }
+          $uninstall = Start-Process (Join-Path $installed 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw 'Silent uninstall failed' }
+          if (Test-Path 'HKCU:\Software\Classes\SystemFileAssociations\.txt\shell\ZenPad.Open') { throw 'Context menu cleanup failed' }
           Copy-Item LICENSE dist/LICENSE.txt
           Get-ChildItem dist -File | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
       - if: runner.os == 'Windows'
