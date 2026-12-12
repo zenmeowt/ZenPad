@@ -539,7 +539,8 @@ impl App{
     }
     fn tab_metrics(&self,width:i32)->(usize,i32){
         let dpi=self.dpi();let sc=|n:i32|n*dpi/96;
-        let available=(width-sc(138)-sc(72)-sc(112)).max(sc(80));
+        // Reserve a dedicated drag region even when many tabs are open.
+        let available=(width-sc(138)-sc(72)-sc(144)).max(sc(80));
         let count=((available/sc(115).max(1)).max(1)as usize).min(self.s.docs.len().max(1));
         (count,(available/count as i32).clamp(sc(80),sc(174)))
     }
@@ -985,6 +986,14 @@ unsafe fn chrome_message(hwnd:H,m:u32,wv:W,lv:L)->Option<L>{
             if p.y<40*dpi as i32/96{
                 let child=ChildWindowFromPointEx(hwnd,p,1|2|4);
                 if child.is_null()||child==hwnd{return Some(2);}
+                // ChildWindowFromPointEx returns the entire tab-strip HWND even
+                // over its transparent hit-test regions. Inspect the actual tab
+                // geometry rather than treating that whole surface as a button.
+                if GetDlgCtrlID(child)==ID_TAB_STRIP as i32{
+                    let mut q=p;MapWindowPoints(hwnd,child,&mut q,1);
+                    let interactive=TAB_FRAME.with(|f|f.try_borrow().map(|f|f.hit(q.x,q.y).is_some()).unwrap_or(true));
+                    if !interactive{return Some(2);}
+                }
             }
             Some(1)
         },
@@ -1354,6 +1363,18 @@ unsafe fn smoke_step(hwnd:H,step:usize){
         },
         12=>{
             APP.with(|c|{let a=c.borrow();let a=a.as_ref().unwrap();assert_eq!(a.offset,0);assert_eq!(a.s.active,0);});
+            // Exercise the real parent and child hit-test paths with overflowing tabs.
+            let (strip,caption)=APP.with(|c|{let c=c.borrow();let a=c.as_ref().unwrap();(a.tab_strip,a.button(MINIMIZE))});
+            let mut r=Rect::default();GetClientRect(strip,&mut r);
+            let dpi=GetDpiForWindow(hwnd).max(96)as i32;
+            let y=20*dpi/96;
+            let blank=wheel_test_point(strip,r.right-8*dpi/96,y);
+            assert_eq!(send(strip,WM_NCHITTEST,0,blank),-1,"empty strip must pass through");
+            assert_eq!(send(hwnd,WM_NCHITTEST,0,blank),2,"empty strip must drag window");
+            let (tab,close)=TAB_FRAME.with(|f|{let f=f.borrow();let r=f.rect(0);let c=f.close_rect(0);((r.left+8*dpi/96,y),((c.left+c.right)/2,(c.top+c.bottom)/2))});
+            for (x,y) in [tab,close]{let p=wheel_test_point(strip,x,y);assert_eq!(send(strip,WM_NCHITTEST,0,p),1);assert_eq!(send(hwnd,WM_NCHITTEST,0,p),1);}
+            let p=wheel_test_point(caption,20*dpi/96,y);assert_eq!(send(hwnd,WM_NCHITTEST,0,p),1,"caption buttons remain interactive");
+            assert_eq!(send(hwnd,WM_NCHITTEST,0,wheel_test_point(hwnd,100*dpi/96,1)),12,"top edge remains resizable");
             ShowWindow(hwnd,3);
         },
         13=>{assert_ne!(IsZoomed(hwnd),0);ShowWindow(hwnd,9);},
