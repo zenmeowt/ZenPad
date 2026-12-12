@@ -12,7 +12,7 @@ An independent native Windows text editor inspired by modern Windows 11 Notepad.
 - UTF-8, UTF-8 BOM, UTF-16 LE/BE with BOM, Windows-1252 fallback. CRLF/LF/CR selection. Mixed endings are detected and must be explicitly converted before saving.
 - Bounded local session recovery, UTF-16 selection offsets, per-tab text controls, single-instance guard, atomic saves and warning on detected external change.
 - Explorer file associations and optional Open with ZenPad right-click verb for supported text formats; second launches forward paths to the existing tabbed instance.
-- Portable binary and optional per-user Inno Setup installer build workflow. The main branch publishes a versioned experimental prerelease after successful CI. Existing release assets are not overwritten.
+- Portable binary and optional per-user Inno Setup installer build workflow. The main branch publishes a numbered experimental public release marked Latest after successful CI. Earlier preview releases remain available. Existing release assets are not overwritten.
 
 ## Build
 

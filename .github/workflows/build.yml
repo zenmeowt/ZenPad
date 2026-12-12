@@ -78,9 +78,9 @@ jobs:
         run: |
           set -euo pipefail
           version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
-          tag="v$version-preview.1"
+          tag="v$version"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; bump Cargo.toml version to publish another."
             exit 0
           fi
-          gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ZenPad $tag" --notes 'Experimental native editor. Core tests and executable self-test are automated; Windows interactive UI, installer behavior, full Notepad parity and performance still require manual verification. Unsigned binaries.'
+          gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "ZenPad $tag" --notes 'Experimental public release, not a stable-production guarantee. Core tests, executable self-test and silent installer checks are automated; interactive Windows UI, Notepad migration on real user sessions, full Notepad parity and performance remain unverified. Unsigned binaries.'
