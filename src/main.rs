@@ -5,6 +5,10 @@ mod win;
 mod scroll;
 #[cfg(any(windows,test))]
 mod notepad;
+#[cfg(any(windows,test))]
+mod search;
+#[cfg(windows)]
+mod update;
 
 fn main() {
     #[cfg(windows)]

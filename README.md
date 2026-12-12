@@ -1,6 +1,6 @@
 # ZenPad
 
-An independent native Windows text editor inspired by modern Windows 11 Notepad. Rust + Win32, no Electron, WebView, .NET runtime, network access or telemetry. This is an **experimental first source preview**, not a claim of full Notepad parity.
+An independent native Windows text editor inspired by modern Windows 11 Notepad. Rust + Win32, no Electron, WebView, .NET runtime, telemetry; release checks use GitHub. This is an **experimental first source preview**, not a claim of full Notepad parity.
 
 ## Features in source
 
@@ -46,7 +46,7 @@ Install with `ZenPad-Setup-x64.exe`. To make it the default editor for a file ty
 
 ## Recovery and data protection
 
-Recovery snapshots are local in `%LOCALAPPDATA%\ZenPad\session.bin`, including open document contents; do not enable restoration on a shared account if those contents are sensitive. Turning restoration off stores settings only and prompts before closing unsaved tabs at exit. The app never sends data anywhere. Files are limited to 16 MiB, recovery to 64 MiB and tabs to 64. If recovery cannot be saved, the app warns before closing. Temporary save files are created beside the destination and atomically renamed. External edits are checked before overwriting, but simultaneous writes by another program remain a possible race. A recovered dirty document prompts before overwriting an existing file.
+Recovery snapshots are local in `%LOCALAPPDATA%\ZenPad\session.bin`, including open document contents; do not enable restoration on a shared account if those contents are sensitive. Turning restoration off stores settings only and prompts before closing unsaved tabs at exit. Document contents never leave the app. The optional update workflow contacts GitHub for release metadata and binaries. Files are limited to 16 MiB, recovery to 64 MiB and tabs to 64. If recovery cannot be saved, the app warns before closing. Temporary save files are created beside the destination and atomically renamed. External edits are checked before overwriting, but simultaneous writes by another program remain a possible race. A recovered dirty document prompts before overwriting an existing file.
 
 ## Known gaps / manual verification
 
@@ -81,3 +81,7 @@ Tab scrolling only lays out the tab strip. Custom parent and button painting use
 ## Unified tab strip and scrollbars (0.1.10)
 
 The tab strip is one double-buffered native child surface; wheel scrolling changes the visible tab snapshot without moving per-tab controls. Close buttons, overflow arrows, new tab and hover states are drawn in that surface. Existing keyboard shortcuts remain available. Both document scrollbars are custom rounded controls, with native horizontal and vertical scrollbar styles removed. Unwrapped horizontal movement uses the classic EDIT control's native character scrolling and measured line widths; exact proportional-font and very long line behavior remains limited by EDIT. A Windows smoke test checks real tab close clicks, wheel navigation, absence of native scrollbar styles, ordinary word wrapping and horizontal movement. The preceding 0.1.9 release did not publish because the Windows long-line wrapping test failed.
+
+## Search panels and updates (0.1.11)
+
+Find, Replace and Go to Line have separate labeled, theme-aware layouts, keyboard actions and inline feedback. Go to Line addresses logical document lines. View and Settings include Check for updates; startup checks GitHub once asynchronously. New releases display a plain-text summary and Update now/Later. Installer copies download the versioned setup and SHA256SUMS, verify the installer, save recovery and restart via the installer. Portable copies open the release page. Release assets are unsigned: checksums from the same repository detect corruption but do not establish independent publisher identity. Automatic checks fail quietly; no text contents are uploaded. The updater requires Windows PowerShell and does not force close the running editor. End-to-end installation and visual parity require manual verification.

@@ -1,4 +1,4 @@
-#define AppVersion "0.1.10"
+#define AppVersion "0.1.11"
 [Setup]
 AppId={{D31815B2-C0AE-48F8-A3BE-9E439D6BCAD8}
 AppName=ZenPad

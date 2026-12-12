@@ -92,4 +92,4 @@ jobs:
             echo "Release already exists; bump Cargo.toml version to publish another."
             exit 0
           fi
-          gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "ZenPad $tag" --notes 'Experimental public release, not a stable-production guarantee. Core tests, executable self-test and silent installer checks are automated; interactive Windows UI, Notepad migration on real user sessions, full Notepad parity and performance remain unverified. Unsigned binaries.'
+          gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "ZenPad $tag" --notes-file release-notes.md
