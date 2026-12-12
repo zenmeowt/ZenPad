@@ -26,6 +26,14 @@ Start-Process .\target\release\zenpad.exe -Wait
 
 GitHub Actions runs core tests on Windows and Ubuntu, compiles Windows native code, invokes a noninteractive executable self-test, and prepares installer/portable artifacts when successful. No compiler was available when the source was authored. Do not treat this as a verified release; inspect the actual CI run and perform Windows manual tests first.
 
+## Settings and Notepad migration
+
+The gear opens a dedicated settings view. It supports system/light/dark appearance, Mica, Consolas/Segoe UI, four font styles, size, word wrap, formatting toolbar visibility and startup recovery. Tabs have individual close buttons. File includes New Markdown tab and Save all.
+
+For migration, close Windows Notepad normally, then select **Settings → Import from Windows Notepad** or **File → Import from Windows Notepad**. ZenPad reads current-user active WindowState records and matching TabState records only, validates CRC32 and bounded UTF-16 edits, and imports supported documents in window/tab order. Existing documents are retained; identical open documents are skipped and conflicting paths are recovered as unsaved copies. Before importing, ZenPad writes a local backup of its own session to `before-notepad-import.bin`. Original Notepad data is never changed. Imported saved-file edits require confirmation before overwriting. The active tab's wrap setting is applied globally.
+
+Format reference: [Notepad State Library](https://github.com/ogmini/Notepad-State-Library#information). The parser is independently implemented from the documented format. Notepad uses undocumented and changing formats; unsupported, invalid or oversized records are skipped. Notepad 11.2609.11.0 has not been tested with actual user records. Global application-hive settings, recent history, spellcheck, autocorrect, AI writing tools, multiple independent windows, printing and full rich Markdown editing remain unsupported. No deleted-tab recovery is attempted.
+
 ## Glass appearance and scrolling
 
 ZenPad uses a cool-tinted, layered native interface with a Windows 11 Mica title-bar backdrop where supported. The document surface remains opaque for readability. Toggle **Settings → Windows Mica title bar** to use a solid title bar; this preference is stored separately in the local settings folder. Windows controls the actual material/transparency and unsupported systems fall back to solid colors.

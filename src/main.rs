@@ -3,6 +3,8 @@
 mod win;
 #[cfg(any(windows, test))]
 mod scroll;
+#[cfg(any(windows,test))]
+mod notepad;
 
 fn main() {
     if std::env::args_os().any(|arg| arg == "--self-test") {
