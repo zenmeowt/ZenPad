@@ -782,6 +782,7 @@ impl App{
         let mut items:Vec<(i32,String)>=suggestions.iter().enumerate().map(|(i,value)|((i+1)as i32,if value.is_empty(){"Delete selected text".into()}else{format!("Replace with: {value}")})).collect();
         items.push((99,"Keep original".into()));
         let choice=themed_menu(self.hwnd,self.button(WRITING_MENU),items).unwrap_or(0);
+        if choice==99&&text(h)==source&&selection(h)==(a,b){select(h,b,b);}
         if choice>0&&choice!=99{if let Some(value)=suggestions.get(choice as usize-1){
             if self.editors.get(self.s.active).copied()==Some(h)&&text(h)==source&&selection(h)==(a,b){
                 if source.len().saturating_sub(word.len()).saturating_add(value.len())<=MAX_FILE{replace_selection(h,value);self.sync();}

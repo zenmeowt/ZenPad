@@ -49,7 +49,7 @@ impl Checker{
     pub fn open(choice:u8)->Result<Self,String>{
         let apartment=Apartment::new()?;
         unsafe{
-            let mut p=ptr::null_mut();let factory=Com::from_result(CoCreateInstance(&CLASS,ptr::null_mut(),1,&FACTORY,&mut p),p)?;
+            let mut p=ptr::null_mut();let hr=CoCreateInstance(&CLASS,ptr::null_mut(),1,&FACTORY,&mut p);let factory=Com::from_result(hr,p)?;
             let create:unsafe extern "system" fn(P,*const u16,*mut P)->Hr=std::mem::transmute(factory.slot(5));
             let primary=language(choice);let mut tags=vec![primary.clone()];
             if choice==0&&primary.starts_with("en-")&&primary!="en-US"{tags.push("en-US".into());}

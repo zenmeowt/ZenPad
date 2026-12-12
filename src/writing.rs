@@ -20,7 +20,7 @@ pub fn check_scope(text:&str,selection:(usize,usize))->Option<(usize,String)>{
         end
     };
     let mut start=start;
-    if selection.0==selection.1{
+    if selection.0==selection.1&&start<units.len()&&!matches!(units[start],9|10|13|32){
         while start>0&&!matches!(units[start-1],9|10|13|32)&&end-start<8192{start-=1;}
     }
     let value=String::from_utf16(units.get(start..end)?).ok()?;
@@ -41,6 +41,6 @@ pub fn statistics(text:&str)->(usize,usize,usize){(text.split_whitespace().count
 #[cfg(test)]mod tests{
     use super::*;
     #[test]fn boundaries(){assert_eq!(word_before_space("😀 teh",6),Some((3,"teh".into())));assert!(word_before_space("foo.teh",7).is_none());assert!(word_before_space("TEH",3).is_none());assert!(word_before_space("tehX",3).is_none());}
-    #[test]fn ranges(){assert_eq!(check_scope("😀 hello wrld",(3,8)),Some((3,"hello".into())));assert!(check_scope("😀",(1,2)).is_none());}
+    #[test]fn ranges(){assert_eq!(check_scope("😀 hello wrld",(3,8)),Some((3,"hello".into())));assert!(check_scope("😀",(1,2)).is_none());assert_eq!(check_scope("teh next",(3,3)),Some((3," next".into())));assert!(check_scope("teh",(3,3)).is_none());}
     #[test]fn local_transforms(){assert_eq!(transform("  x \t\r\n  y  ",2),"  x\r\n  y");assert_eq!(transform("hello. world!",3),"Hello. World!");assert_eq!(transform("ß",0),"SS");assert_eq!(statistics("one two\r\nthree"),(3,14,2));}
 }
