@@ -11,6 +11,8 @@ mod search;
 mod update;
 #[cfg(any(windows,test))]
 mod writing;
+#[cfg(any(windows,test))]
+mod text_offsets;
 #[cfg(windows)]
 mod spelling;
 

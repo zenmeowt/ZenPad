@@ -59,13 +59,14 @@ The gear opens settings for theme, font, word wrap, formatting visibility, previ
 
 ### Writing and proofing
 
-Use **Writing tools** or F7 to check the selected text or the next bounded region from the cursor, with suggestions from the installed Windows spelling dictionary. Settings includes Spell check, Autocorrect (off by default) and spelling language (System, English US, English UK). Autocorrect is conservative, operates on supported lowercase words when typing a space, and can be undone. Large documents, code-like tokens, paste and unavailable dictionaries are skipped. No text is sent to an AI service. The writing menu provides word/character/line counts, uppercase/lowercase, sentence capitalization and trailing-space trimming. Live red underlines and AI Rewrite/Summarize are not implemented. Native spelling availability depends on installed Windows typing features.
+Use **Writing tools** or F7 to check the selected text or the next bounded region from the cursor, with suggestions from the installed Windows spelling dictionary. Settings includes Spell check, Autocorrect (off by default) and spelling language (System, English US, English UK). Autocorrect is conservative, operates on supported lowercase words when typing a space, and can be undone. Large documents, code-like tokens, paste and unavailable dictionaries are skipped. No text is sent to an AI service. The writing menu provides word/character/line counts, uppercase/lowercase, sentence capitalization and trailing-space trimming. The system RichEdit engine enables native live spelling underlines for plain-text tabs; availability and language follow Windows typing services. The dictionary language setting applies to explicit spelling review and ZenPad's conservative autocorrect. AI Rewrite/Summarize are intentionally excluded. Native spelling availability depends on installed Windows typing features.
 
 ### Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
 | Ctrl+N / Ctrl+O | New tab / Open |
+| Ctrl+Z / Ctrl+Y | Undo / Redo |
 | Ctrl+S / Ctrl+Shift+S | Save / Save as |
 | Ctrl+Alt+S | Save all |
 | Ctrl+W / Ctrl+Shift+W | Close tab / Close window |
@@ -117,7 +118,7 @@ The [CI workflow](.github/workflows/build.yml) runs Linux and Windows core tests
 
 ## Current limitations
 
-ZenPad uses classic native EDIT controls rather than a modern rich-text engine. Very long lines, proportional-font horizontal scrolling and wrapping have limitations; switching word wrap recreates editor controls and clears undo history. Markdown is source formatting, not visual rich text. Search is literal and case-sensitive. Glass appearance is a layered tint rather than actual desktop blur. Full Notepad parity, live spelling underlines, AI-powered rewriting, separate windows, printing, drag-to-reorder tabs, arbitrary fonts and Snap Layout hover are not implemented. System file pickers use native Windows UI. Physical UI testing, live updates and memory/startup benchmarking remain outstanding.
+ZenPad uses the system RichEdit engine (msftedit.dll) in plain-text mode, keeping file and recovery formats intact. Word wrap changes in place, and undo/redo is multi-level. Horizontal scrollbar extent is measured and very long lines still need verification. Markdown is source formatting, not visual rich text. Search is literal and case-sensitive. Glass appearance is a layered tint rather than actual desktop blur. Full Notepad parity, AI-powered rewriting (intentionally omitted), separate windows, printing, drag-to-reorder tabs, arbitrary fonts and Snap Layout hover are not implemented. System file pickers use native Windows UI. Physical UI testing, live updates and memory/startup benchmarking remain outstanding.
 
 ## Contributing
 
