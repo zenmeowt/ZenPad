@@ -1,0 +1,43 @@
+# ZenPad
+
+An independent native Windows text editor inspired by modern Windows 11 Notepad. Rust + Win32, no Electron, WebView, .NET runtime, network access or telemetry. This is an **uncompiled first source preview**, not a claim of full Notepad parity.
+
+## Features in source
+
+- Dark/light editor and owner-drawn tab/toolbar buttons; native window frame, status bar and dialogs.
+- Multiple documents, tab scrolling, keyboard/menu reordering, unsaved indicators, new/open/save/save as/close, drop files, and command-line file opening.
+- Native text selection, clipboard, undo, wrap, zoom, monospace/Segoe UI font, case-sensitive find/replace and go-to-line.
+- Markdown **source** formatting: headings, bullets, bold, italic, strike, links, table template.
+- UTF-8, UTF-8 BOM, UTF-16 LE/BE with BOM, Windows-1252 fallback. CRLF/LF/CR selection. Mixed endings are detected and must be explicitly converted before saving.
+- Bounded local session recovery, UTF-16 selection offsets, per-tab text controls, single-instance guard, atomic saves and warning on detected external change.
+- Portable binary and optional per-user Inno Setup installer build workflow. Version tags publish prereleases after successful CI.
+
+## Build
+
+On Windows x64 with Rust 1.85.1 and MSVC Build Tools installed:
+
+```powershell
+cargo +1.85.1 test --locked
+cargo +1.85.1 build --release --locked
+Start-Process .\target\release\zenpad.exe -Wait
+```
+
+GitHub Actions runs core tests on Windows and Ubuntu, compiles Windows native code, invokes a noninteractive executable self-test, and prepares installer/portable artifacts when successful. No compiler was available when the source was authored. Do not treat this as a verified release; inspect the actual CI run and perform Windows manual tests first.
+
+## Recovery and data protection
+
+Recovery snapshots are local in `%LOCALAPPDATA%\ZenPad\session.bin`, including open document contents; do not enable restoration on a shared account if those contents are sensitive. Turning restoration off stores settings only and prompts before closing unsaved tabs at exit. The app never sends data anywhere. Files are limited to 16 MiB, recovery to 64 MiB and tabs to 64. If recovery cannot be saved, the app warns before closing. Temporary save files are created beside the destination and atomically renamed. External edits are checked before overwriting, but simultaneous writes by another program remain a possible race. A recovered dirty document prompts before overwriting an existing file.
+
+## Known gaps / manual verification
+
+The screenshot is a layout reference, not a pixel-identical reproduction. The native title bar is separate and buttons use text labels. No drag-to-reorder, multi-window drag, visual rich Markdown editing, redo stack, spellcheck, line-number gutter, automatic system-theme following, arbitrary font picker, file association registration, full ANSI code-page selection, search regex/case-insensitive mode, or unlimited/virtualized large-file editing. No Copilot/account/cloud features. Native edit controls may normalize line endings internally; selection column is based on control offsets, including wrapping. Changing word wrap recreates the editor and loses undo history. No Windows interactive checks have been performed. RAM/startup goals are not measured.
+
+### Manual acceptance checks
+
+1. Launch with no files, open two text documents and switch tabs; check dirty labels, Unicode, selection, copy/paste and save cancellation.
+2. Check all supported encodings and line ending conversions with a hex editor; confirm mixed endings require confirmation and external changes warn.
+3. Change themes, zoom, wrap and fonts; check tabs, keyboard shortcuts, find/replace, go-to-line, narrow windows and high DPI.
+4. Kill the application after a snapshot and reopen; verify recovery, restoration-off behavior, and no loss on save errors.
+5. Inspect Task Manager while idle and editing a large document. Check release size, startup, RAM and CPU. Test installer and uninstall under a standard user account.
+
+License: MIT. ZenPad is not affiliated with Microsoft.
