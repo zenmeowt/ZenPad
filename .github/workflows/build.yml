@@ -24,6 +24,15 @@ jobs:
         run: |
           $p = Start-Process target/release/zenpad.exe -ArgumentList '--self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Self-test failed' }
+          $ui = Start-Process target/release/zenpad.exe -ArgumentList '--ui-self-test' -PassThru
+          if (!$ui.WaitForExit(60000)) { $ui.Kill(); throw 'UI smoke test timed out' }
+          if ($ui.ExitCode -ne 0) {
+            Get-ChildItem $env:TEMP -Filter 'zenpad-ui-smoke-*' -Directory | ForEach-Object {
+              $log = Join-Path $_.FullName 'crash.log'
+              if (Test-Path $log) { Get-Content $log }
+            }
+            throw "UI smoke test failed: $($ui.ExitCode)"
+          }
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |

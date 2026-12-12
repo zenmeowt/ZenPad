@@ -139,3 +139,17 @@ mod tests{
     #[test] fn invalid_edit_rejected(){let mut b=fixture();let start=b.len();b.extend([100,0,0]);checksum(&mut b,start);assert!(tab(&b).is_err());}
     #[test] fn windows_guid_order(){let mut b=vec![b'N',b'P',1,0,0,1];b.extend([0;16]);b.push(0);b.extend([0;25]);checksum(&mut b,2);let w=window(&b).unwrap();assert_eq!(w.tabs,vec!["00000000-0000-0000-0000-000000000000"]);assert_eq!(w.active,0);}
 }
+
+#[cfg(windows)]
+pub fn smoke_fixture(root:&Path)->io::Result<()>{
+    let tabs=root.join("TabState");let windows=root.join("WindowState");
+    fs::create_dir_all(&tabs)?;fs::create_dir_all(&windows)?;
+    for (i,value) in [(1u8,"first synthetic tab"),(2u8,"second synthetic tab")]{
+        let id=[i;16];let mut b=vec![b'N',b'P',0,0,1,0,0,1,0,0,0,value.encode_utf16().count()as u8];
+        for u in value.encode_utf16(){b.extend(u.to_le_bytes());}
+        b.push(1);let sum=crc32(&b[3..]);b.extend(sum.to_le_bytes());
+        fs::write(tabs.join(format!("{}.bin",guid(&id))),b)?;
+        let mut w=vec![b'N',b'P',1,0,0,1];w.extend(id);w.push(0);w.extend([0;25]);let sum=crc32(&w[2..]);w.extend(sum.to_le_bytes());
+        fs::write(windows.join(format!("{}.0.bin",guid(&id))),w)?;
+    }Ok(())
+}

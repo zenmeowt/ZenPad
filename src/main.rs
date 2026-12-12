@@ -7,6 +7,8 @@ mod scroll;
 mod notepad;
 
 fn main() {
+    #[cfg(windows)]
+    if std::env::args_os().any(|arg| arg == "--ui-self-test") { win::ui_self_test(); return; }
     if std::env::args_os().any(|arg| arg == "--self-test") {
         let mut session = zenpad::Session::default();
         session.docs[0].text = "ZenPad\r\nUnicode: 日本".into();
