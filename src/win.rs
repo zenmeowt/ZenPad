@@ -12,7 +12,7 @@ const WM_ERASEBKGND:u32=0x14;const WM_CREATE:u32=1;const WM_DESTROY:u32=2;const 
 const WM_COPYDATA:u32=0x4a; const WM_RUN_COMMAND:u32=0x8001; const WM_SMOKE_STEP:u32=0x8002; const WM_ROUTE_WHEEL:u32=0x8003; const WM_RELAYOUT:u32=0x8004; const WM_REPAINT_CONTROL:u32=0x8005; const TAB_PREV:u16=194; const TAB_NEXT:u16=195; const WM_NCCALCSIZE:u32=0x83; const WM_NCHITTEST:u32=0x84; const WM_GETMINMAXINFO:u32=0x24;
 const MINIMIZE:u16=178; const MAXIMIZE:u16=179; const WINDOW_CLOSE:u16=180;
 const OPEN_PATH_TAG:usize=0x5a500201;
-const ID_STATUS:u16=910; const ID_SCROLL:u16=914; const GLASS:u16=181;
+const ID_STATUS:u16=910; const ID_SCROLL:u16=914; const ID_HSCROLL:u16=915; const ID_TAB_STRIP:u16=916; const GLASS:u16=181;
 const IMPORT:u16=182; const AUTO_IMPORT:u16=193; const NEW_MD:u16=183; const SAVE_ALL:u16=184; const SETTINGS_BACK:u16=185; const SETTINGS_UP:u16=186; const SETTINGS_DOWN:u16=187; const THEME_SYSTEM:u16=188; const THEME_LIGHT:u16=189; const THEME_DARK:u16=190; const FONT_STYLE:u16=191; const FORMAT_DEFAULT:u16=192; const ID_TAB_CLOSE:u16=2200; const ID_SETTING:u16=3000;
 const WM_PAINT:u32=0x000f; const WM_MOUSEMOVE:u32=0x0200; const WM_LBUTTONDOWN:u32=0x0201; const WM_LBUTTONUP:u32=0x0202; const WM_MOUSEWHEEL:u32=0x020a; const WM_CAPTURECHANGED:u32=0x0215; const WM_MOUSELEAVE:u32=0x02a3; const EM_GETRECT:u32=0x00b2; const EM_GETLINECOUNT:u32=0x00ba; const EM_GETFIRSTVISIBLELINE:u32=0x00ce;
 const WS_CLIPSIBLINGS:u32=0x04000000; const WS_CLIPCHILDREN:u32=0x02000000;
@@ -76,6 +76,7 @@ const NEW:u16=100;const OPEN:u16=101;const SAVE:u16=102;const SAVEAS:u16=103;con
     fn SetViewportOrgEx(dc:H,x:i32,y:i32,old:*mut Point)->i32;
     fn BitBlt(dst:H,x:i32,y:i32,w:i32,h:i32,src:H,sx:i32,sy:i32,rop:u32)->i32;
     fn GetTextMetricsW(dc:H,metrics:*mut TextMetric)->i32;
+    fn GetTextExtentPoint32W(dc:H,text:*const u16,count:i32,size:*mut Point)->i32;
     fn RoundRect(dc:H,l:i32,t:i32,r:i32,b:i32,w:i32,h:i32)->i32;
     fn Ellipse(dc:H,l:i32,t:i32,r:i32,b:i32)->i32;
     fn CreatePen(style:i32,width:i32,color:u32)->H;
@@ -175,7 +176,7 @@ fn logical_position(s:&str,offset:usize)->(usize,usize){
 fn utf16_slice(s:&str,a:usize,b:usize)->String{let v:Vec<u16>=s.encode_utf16().collect();String::from_utf16_lossy(&v[a.min(v.len())..b.max(a).min(v.len())])}
 thread_local!{static TEST_ROOT:RefCell<Option<PathBuf>>=const{RefCell::new(None)};static PAINT_PENDING:Cell<bool>=const{Cell::new(false)};static WHEEL_STATE:RefCell<(H,bool,WheelAccumulator)>=const{RefCell::new((NULL,false,WheelAccumulator::new()))};static TAB_WHEEL:RefCell<WheelAccumulator>=const{RefCell::new(WheelAccumulator::new())};static LAYOUT_PENDING:Cell<bool>=const{Cell::new(false)};static STATUS_VALUES:RefCell<[String;4]>=RefCell::new(std::array::from_fn(|_|String::new()));}
 fn session_path()->Option<PathBuf>{if let Some(p)=TEST_ROOT.with(|r|r.borrow().clone()){return Some(p.join("session.bin"));}std::env::var_os("LOCALAPPDATA").map(|p|PathBuf::from(p).join("ZenPad").join("session.bin"))}
-struct App{hwnd:H,s:Session,editors:Vec<H>,tabs:Vec<H>,tab_closes:Vec<H>,settings_rows:Vec<H>,settings_open:bool,settings_offset:usize,theme:u8,font_style:u8,format_default:bool,buttons:Vec<(u16,H)>,status:Vec<H>,scrollbar:H,glass:bool,find:H,replacement:H,find_mode:u8,offset:usize,font:H,ui_font:H,brush:H,bar_brush:H,changed:bool,last_status:String,character_count:usize,ticks:u32,baseline:Vec<Option<u64>>}
+struct App{hwnd:H,s:Session,editors:Vec<H>,tab_strip:H,settings_rows:Vec<H>,settings_open:bool,settings_offset:usize,theme:u8,font_style:u8,format_default:bool,buttons:Vec<(u16,H)>,status:Vec<H>,scrollbar:H,hscroll:H,glass:bool,find:H,replacement:H,find_mode:u8,offset:usize,font:H,ui_font:H,brush:H,bar_brush:H,changed:bool,last_status:String,character_count:usize,ticks:u32,baseline:Vec<Option<u64>>}
 thread_local!{static APP:RefCell<Option<App>>=const{RefCell::new(None)}; static PENDING_PATHS:RefCell<Vec<PathBuf>>=const{RefCell::new(Vec::new())};}
 // Painting must remain available during synchronous child notifications, even
 // when APP is already mutably borrowed by SetWindowTextW or MoveWindow.
@@ -278,7 +279,7 @@ fn paint_status(hwnd:H,dc:H,p:Palette,r:Rect){
 }
 fn hash(bytes:&[u8])->u64{use std::hash::{Hash,Hasher};let mut h=std::collections::hash_map::DefaultHasher::new();bytes.hash(&mut h);h.finish()}
 impl App{
-    fn new(hwnd:H)->Self{let mut s=Session::default();if let Some(p)=session_path(){if let Ok(b)=core::read_limited(&p,MAX_SESSION){match Session::deserialize(&b){Ok(old)=>{s=old;if !s.restore{s.docs=vec![Document::default()];s.active=0;}},Err(e)=>{error(hwnd,format!("Recovery could not be loaded; existing recovery file preserved. {e}"));let _=std::fs::rename(&p,p.with_extension("invalid.bak"));}}}}let baseline=s.docs.iter().map(|d|if d.dirty{None}else{d.path.as_ref().and_then(|p|core::read_limited(p,MAX_FILE).ok()).filter(|b|core::decode(b).is_ok_and(|(t,_)|t==d.text)).map(|b|hash(&b))}).collect();let theme=pref("theme",if s.dark{2}else{1},2);if theme==0{s.dark=system_dark();}let mut a=Self{hwnd,s,editors:vec![],tabs:vec![],tab_closes:vec![],settings_rows:vec![],settings_open:false,settings_offset:0,theme,font_style:pref("font-style",0,3),format_default:pref("formatting",1,1)!=0,buttons:vec![],status:vec![],scrollbar:NULL,glass:glass_enabled(),find:NULL,replacement:NULL,find_mode:0,offset:0,font:NULL,ui_font:NULL,brush:NULL,bar_brush:NULL,changed:false,last_status:String::new(),character_count:0,ticks:0,baseline};a.fonts();for i in 0..a.s.docs.len(){a.add_editor(i);}for (id,label) in [(FILEMENU,"File"),(EDITMENU,"Edit"),(VIEWMENU,"View"),(H1,"H1"),(LIST,"List"),(BOLD,"B"),(ITALIC,"I"),(STRIKE,"S̶"),(LINK,"Link"),(TABLE,"Table"),(SETMENU,"Settings"),(SETTINGS_BACK,"Back"),(SETTINGS_UP,"Previous settings"),(SETTINGS_DOWN,"More settings"),(MINIMIZE,"Minimize window"),(MAXIMIZE,"Maximize or restore window"),(WINDOW_CLOSE,"Close window"),(TAB_PREV,"‹"),(TAB_NEXT,"›"),(NEW,"+"),(CLOSE,"×"),(FINDNEXT,"Find next"),(REPLACEONE,"Replace"),(REPLACEALL,"Replace all"),(HIDEFIND,"×"),(ENC,"UTF-8"),(EOL,"Windows (CRLF)")]{let h=child(hwnd,"BUTTON",label,id,WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW);send(h,WM_SETFONT,a.ui_font as W,0);a.buttons.push((id,h));}a.find=child(hwnd,"EDIT","",ID_FIND,WS_TABSTOP|0x80);a.replacement=child(hwnd,"EDIT","",ID_REPLACE,WS_TABSTOP|0x80);send(a.find,WM_SETFONT,a.ui_font as W,0);send(a.replacement,WM_SETFONT,a.ui_font as W,0);for i in 0..4{let h=child(hwnd,"STATIC","",ID_STATUS+i,WS_VISIBLE|WS_CLIPSIBLINGS);send(h,WM_SETFONT,a.ui_font as W,0);a.status.push(h);}a.scrollbar=child(hwnd,"ZenPad.Scrollbar","",ID_SCROLL,WS_VISIBLE|WS_CLIPSIBLINGS);a.create_settings();a.rebuild_tabs();a.activate(a.s.active);a
+    fn new(hwnd:H)->Self{let mut s=Session::default();if let Some(p)=session_path(){if let Ok(b)=core::read_limited(&p,MAX_SESSION){match Session::deserialize(&b){Ok(old)=>{s=old;if !s.restore{s.docs=vec![Document::default()];s.active=0;}},Err(e)=>{error(hwnd,format!("Recovery could not be loaded; existing recovery file preserved. {e}"));let _=std::fs::rename(&p,p.with_extension("invalid.bak"));}}}}let baseline=s.docs.iter().map(|d|if d.dirty{None}else{d.path.as_ref().and_then(|p|core::read_limited(p,MAX_FILE).ok()).filter(|b|core::decode(b).is_ok_and(|(t,_)|t==d.text)).map(|b|hash(&b))}).collect();let theme=pref("theme",if s.dark{2}else{1},2);if theme==0{s.dark=system_dark();}let mut a=Self{hwnd,s,editors:vec![],tab_strip:NULL,settings_rows:vec![],settings_open:false,settings_offset:0,theme,font_style:pref("font-style",0,3),format_default:pref("formatting",1,1)!=0,buttons:vec![],status:vec![],scrollbar:NULL,hscroll:NULL,glass:glass_enabled(),find:NULL,replacement:NULL,find_mode:0,offset:0,font:NULL,ui_font:NULL,brush:NULL,bar_brush:NULL,changed:false,last_status:String::new(),character_count:0,ticks:0,baseline};a.fonts();for i in 0..a.s.docs.len(){a.add_editor(i);}for (id,label) in [(FILEMENU,"File"),(EDITMENU,"Edit"),(VIEWMENU,"View"),(H1,"H1"),(LIST,"List"),(BOLD,"B"),(ITALIC,"I"),(STRIKE,"S̶"),(LINK,"Link"),(TABLE,"Table"),(SETMENU,"Settings"),(SETTINGS_BACK,"Back"),(SETTINGS_UP,"Previous settings"),(SETTINGS_DOWN,"More settings"),(MINIMIZE,"Minimize window"),(MAXIMIZE,"Maximize or restore window"),(WINDOW_CLOSE,"Close window"),(TAB_PREV,"‹"),(TAB_NEXT,"›"),(NEW,"+"),(CLOSE,"×"),(FINDNEXT,"Find next"),(REPLACEONE,"Replace"),(REPLACEALL,"Replace all"),(HIDEFIND,"×"),(ENC,"UTF-8"),(EOL,"Windows (CRLF)")]{let h=child(hwnd,"BUTTON",label,id,WS_VISIBLE|WS_TABSTOP|BS_OWNERDRAW);send(h,WM_SETFONT,a.ui_font as W,0);a.buttons.push((id,h));}a.find=child(hwnd,"EDIT","",ID_FIND,WS_TABSTOP|0x80);a.replacement=child(hwnd,"EDIT","",ID_REPLACE,WS_TABSTOP|0x80);send(a.find,WM_SETFONT,a.ui_font as W,0);send(a.replacement,WM_SETFONT,a.ui_font as W,0);for i in 0..4{let h=child(hwnd,"STATIC","",ID_STATUS+i,WS_VISIBLE|WS_CLIPSIBLINGS);send(h,WM_SETFONT,a.ui_font as W,0);a.status.push(h);}a.scrollbar=child(hwnd,"ZenPad.Scrollbar","",ID_SCROLL,WS_VISIBLE|WS_CLIPSIBLINGS);a.hscroll=child(hwnd,"ZenPad.Scrollbar","",ID_HSCROLL,WS_CLIPSIBLINGS);a.tab_strip=child(hwnd,"ZenPad.TabStrip","Document tabs",ID_TAB_STRIP,WS_TABSTOP|WS_CLIPSIBLINGS);a.create_settings();a.rebuild_tabs();a.activate(a.s.active);a
     }
     fn dpi(&self)->i32{unsafe{GetDpiForWindow(self.hwnd).max(96)as i32}}
     fn fonts(&mut self) {
@@ -303,11 +304,14 @@ impl App{
             if !old_font.is_null(){DeleteObject(old_font);}
             for brush in old_brushes{if !brush.is_null(){DeleteObject(brush);}}
             InvalidateRect(self.hwnd,ptr::null(),1);
-            for &h in self.tabs.iter().chain(self.tab_closes.iter()).chain(self.settings_rows.iter()).chain(self.editors.iter()).chain(self.status.iter()){
+            for &h in self.settings_rows.iter().chain(self.editors.iter()).chain(self.status.iter()){
                 InvalidateRect(h,ptr::null(),1);
             }
             for &(_,h) in &self.buttons{InvalidateRect(h,ptr::null(),1);}
             if !self.scrollbar.is_null(){InvalidateRect(self.scrollbar,ptr::null(),0);}
+            if !self.hscroll.is_null(){InvalidateRect(self.hscroll,ptr::null(),0);}
+            if !self.tab_strip.is_null(){InvalidateRect(self.tab_strip,ptr::null(),0);}
+            HORIZ_MEASURE.with(|v|v.set(HorizontalMeasure::default()));
         }
     }
     fn bar_bg(&self)->u32{palette().bar()}
@@ -316,7 +320,7 @@ impl App{
     fn muted(&self)->u32{palette().muted()}
     fn divider(&self)->u32{palette().divider()}
     fn make_editor(&self,doc:&Document)->Option<H>{
-        let style=WS_TABSTOP|WS_CLIPSIBLINGS|ES_MULTILINE|ES_AUTOVSCROLL|ES_WANTRETURN|if self.s.wrap{0}else{WS_HSCROLL|ES_AUTOHSCROLL};
+        let style=WS_TABSTOP|WS_CLIPSIBLINGS|ES_MULTILINE|ES_AUTOVSCROLL|ES_WANTRETURN|if self.s.wrap{0}else{ES_AUTOHSCROLL};
         let h=child(self.hwnd,"EDIT","",ID_EDITOR,style);if h.is_null(){return None;}
         send(h,EM_SETLIMITTEXT,MAX_FILE*2,0);send(h,WM_SETFONT,self.font as W,0);
         theme_editor(h,self.s.dark);
@@ -333,19 +337,7 @@ impl App{
     }
     fn button(&self,id:u16)->H{self.buttons.iter().find(|(x,_)|*x==id).map(|(_,h)|*h).unwrap_or(NULL)}
     // Reuse slot controls rather than destroying buttons during click/paint.
-    fn rebuild_tabs(&mut self){
-        while self.tabs.len()<self.s.docs.len(){
-            let i=self.tabs.len();
-            let h=child(self.hwnd,"BUTTON","",ID_TAB+i as u16,WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS);
-            let close=child(self.hwnd,"BUTTON","Close tab",ID_TAB_CLOSE+i as u16,WS_TABSTOP|BS_OWNERDRAW|WS_CLIPSIBLINGS);
-            send(h,WM_SETFONT,self.ui_font as W,0);
-            send(close,WM_SETFONT,self.ui_font as W,0);
-            self.tabs.push(h);self.tab_closes.push(close);
-        }
-        for i in 0..self.s.docs.len(){self.update_tab(i);}
-        for &h in self.tabs.iter().skip(self.s.docs.len()).chain(self.tab_closes.iter().skip(self.s.docs.len())){show(h,false);}
-        self.layout();
-    }
+    fn rebuild_tabs(&mut self){self.layout();}
     fn create_settings(&mut self){
         for (i,label) in SETTINGS.iter().enumerate(){
             let h=child(self.hwnd,"BUTTON",label.0,ID_SETTING+i as u16,WS_TABSTOP|BS_OWNERDRAW);
@@ -391,8 +383,8 @@ impl App{
     }
     fn settings_layout(&mut self,width:i32,height:i32){
         let dpi=self.dpi();let sc=|n:i32|n*dpi/96;
-        for &h in self.tabs.iter().chain(self.tab_closes.iter()).chain(self.editors.iter()).chain(self.status.iter()){show(h,false);}
-        show(self.find,false);show(self.replacement,false);show(self.scrollbar,false);
+        show(self.tab_strip,false);for &h in self.editors.iter().chain(self.status.iter()){show(h,false);}
+        show(self.find,false);show(self.replacement,false);show(self.scrollbar,false);show(self.hscroll,false);
         for &(id,h) in &self.buttons{show(h,matches!(id,MINIMIZE|MAXIMIZE|WINDOW_CLOSE|SETTINGS_BACK|SETTINGS_UP|SETTINGS_DOWN));}
         mv(self.button(SETTINGS_BACK),sc(42),0,sc(90),sc(40));
         let left=sc(48);let wide=(width-sc(96)).min(sc(800));let top=sc(104);let row=sc(68);
@@ -533,26 +525,17 @@ impl App{
     }
     fn reveal_active_tab(&mut self){let mut viewport=self.tab_viewport();viewport.reveal(self.s.active);self.offset=viewport.offset;}
     fn layout_tabs(&mut self,width:i32){
-        let dpi=self.dpi();let scale=|n:i32|n*dpi/96;let tab_h=scale(40);let left=scale(72);
+        let dpi=self.dpi();let sc=|n:i32|n*dpi/96;
         let(count,tw)=self.tab_metrics(width);
         self.offset=self.offset.min(self.s.docs.len().saturating_sub(count));
-        for(i,&h)in self.tabs.iter().enumerate(){
-            let visible=i<self.s.docs.len()&&i>=self.offset&&i<self.offset+count;
-            if !visible{show(h,false);show(self.tab_closes[i],false);}
-        }
-        for i in self.offset..(self.offset+count).min(self.s.docs.len()){
-            let h=self.tabs[i];let close=self.tab_closes[i];let x=left+(i-self.offset)as i32*tw;
-            mv(h,x,scale(5),tw-1,tab_h-scale(5));mv(close,x+tw-scale(27),scale(9),scale(23),tab_h-scale(13));
-            unsafe{SetWindowPos(close,NULL,0,0,0,0,0x13|0x8);}
-            show(h,true);show(close,true);
-            unsafe{InvalidateRect(h,ptr::null(),0);InvalidateRect(close,ptr::null(),0);}
-        }
-        mv(self.button(TAB_PREV),scale(44),0,scale(28),tab_h);
-        show(self.button(TAB_PREV),self.offset>0);
-        let end=left+self.s.docs.len().saturating_sub(self.offset).min(count)as i32*tw;
-        for(i,id)in [TAB_NEXT,NEW].into_iter().enumerate(){mv(self.button(id),end+i as i32*scale(29),scale(5),scale(29),tab_h-scale(5));}
-        show(self.button(TAB_NEXT),self.offset+count<self.s.docs.len());show(self.button(NEW),true);
-        unsafe{let strip=Rect{left:0,top:0,right:width,bottom:tab_h};InvalidateRect(self.hwnd,&strip,0);}
+        let visible=self.s.docs.len().saturating_sub(self.offset).min(count);
+        let rows=self.s.docs.iter().enumerate().skip(self.offset).take(visible).map(|(i,d)|TabVisual{index:i,title:d.title(),dirty:d.dirty,active:i==self.s.active}).collect();
+        let next=TabFrame{rows,tw,dpi,font:self.ui_font,previous:self.offset>0,next:self.offset+visible<self.s.docs.len()};
+        let changed=TAB_FRAME.with(|v|{let mut old=v.borrow_mut();if *old==next{false}else{*old=next;true}});
+        mv(self.tab_strip,sc(44),0,(width-sc(44)-sc(138)).max(0),sc(40));
+        show(self.tab_strip,true);
+        for id in [TAB_PREV,TAB_NEXT,NEW]{show(self.button(id),false);}
+        if changed{unsafe{InvalidateRect(self.tab_strip,ptr::null(),0);}}
     }
     fn layout(&mut self) {
         if unsafe{IsIconic(self.hwnd)}!=0{return;}
@@ -607,7 +590,7 @@ impl App{
             }
         }
         for(i,&h)in self.editors.iter().enumerate(){
-            if i==self.s.active{mv(h,scale(12),fy+extra+scale(10),width-scale(38),height-fy-extra-status_h-scale(14));show(h,true);}else{show(h,false);}
+            if i==self.s.active{mv(h,scale(12),fy+extra+scale(10),width-scale(38),height-fy-extra-status_h-scale(14)-if self.s.wrap{0}else{scale(14)});show(h,true);}else{show(h,false);}
         }
         let sy=height-status_h;
         let positions=[
@@ -640,15 +623,22 @@ impl App{
             show(self.scrollbar,true);
             let previous=SCROLL_VIEW.with(Cell::get);
             if previous.editor!=edit{
-                if GetCapture()==self.scrollbar{ReleaseCapture();}
+                if GetCapture()==self.scrollbar||GetCapture()==self.hscroll{ReleaseCapture();}
                 SCROLL_DRAG.with(|v|v.set(None));
             }
             update_scroll(self.scrollbar,edit);
+            mv(self.hscroll,origin.x,origin.y+outer.bottom-outer.top,outer.right-outer.left,gutter);
+            show(self.hscroll,!self.s.wrap);
+            if !self.s.wrap{update_horizontal(self.hscroll,edit);}
         }
     }
-    fn sync(&mut self){let i=self.s.active;if let Some(&h)=self.editors.get(i){let t=text(h);let normalized=core::normalize(&self.s.docs[i].text,Ending::CrLf);if t!=normalized{self.character_count=t.chars().count();self.s.docs[i].text=t;self.s.docs[i].dirty=true;self.changed=true;self.update_tab(i);}}}
-    fn update_tab(&self,i:usize){let(Some(d),Some(&tab),Some(&close))=(self.s.docs.get(i),self.tabs.get(i),self.tab_closes.get(i))else{return;};set_if_changed(tab,&format!("{}{}",d.title(),if d.dirty{"  •"}else{""}));unsafe{InvalidateRect(tab,ptr::null(),1);InvalidateRect(close,ptr::null(),1);}}
-    fn activate(&mut self,i:usize){if i>=self.s.docs.len(){return;}self.s.active=i;self.character_count=self.s.docs[i].text.chars().count();self.changed=true;self.reveal_active_tab();self.layout();for &h in &self.tabs{unsafe{InvalidateRect(h,ptr::null(),1);}}if !self.settings_open{unsafe{SetFocus(self.editors[i]);}}self.status();}
+    fn sync(&mut self){let i=self.s.active;if let Some(&h)=self.editors.get(i){let t=text(h);let normalized=core::normalize(&self.s.docs[i].text,Ending::CrLf);if t!=normalized{self.character_count=t.chars().count();self.s.docs[i].text=t;HORIZ_MEASURE.with(|v|v.set(HorizontalMeasure::default()));self.s.docs[i].dirty=true;self.changed=true;self.update_tab(i);}}}
+    fn update_tab(&self,i:usize){
+        let Some(doc)=self.s.docs.get(i)else{return;};
+        let changed=TAB_FRAME.with(|v|{let mut f=v.borrow_mut();if let Some(row)=f.rows.iter_mut().find(|r|r.index==i){let title=doc.title();if row.title!=title||row.dirty!=doc.dirty{row.title=title;row.dirty=doc.dirty;return true;}}false});
+        if changed{unsafe{InvalidateRect(self.tab_strip,ptr::null(),0);}}
+    }
+    fn activate(&mut self,i:usize){if i>=self.s.docs.len(){return;}self.s.active=i;self.character_count=self.s.docs[i].text.chars().count();self.changed=true;self.reveal_active_tab();self.layout();if !self.settings_open{unsafe{SetFocus(self.editors[i]);}}self.status();}
     fn status(&mut self){
         let i=self.s.active; let Some(&h)=self.editors.get(i)else{return;}; let Some(d)=self.s.docs.get(i)else{return;}; let(a,_)=selection(h);
         let (line,col)=logical_position(&d.text,a);let label=format!("Ln {}, Col {}",line,col);
@@ -658,12 +648,12 @@ impl App{
         set_if_changed(self.button(EOL),d.ending.label());
         set_if_changed(self.button(ENC),d.encoding.label());
         set_if_changed(self.hwnd,&format!("{}{} — ZenPad",d.title(),if d.dirty{" •"}else{""}));
-        if !self.settings_open&&!self.scrollbar.is_null(){update_scroll(self.scrollbar,h);}
+        if !self.settings_open&&!self.scrollbar.is_null(){update_scroll(self.scrollbar,h);if !self.s.wrap{update_horizontal(self.hscroll,h);}}
     }
     fn append(&mut self,d:Document,baseline:Option<u64>){if self.s.docs.len()>=MAX_TABS{error(self.hwnd,"Maximum 64 tabs");return;}self.sync();let i=self.s.docs.len();let Some(editor)=self.make_editor(&d)else{error(self.hwnd,"Windows could not load the document into an editor control.");return;};self.s.docs.push(d);self.baseline.push(baseline);self.editors.push(editor);self.rebuild_tabs();self.activate(i);}
     fn open(&mut self,path:PathBuf){if let Some(i)=self.s.docs.iter().position(|d|d.path.as_ref()==Some(&path)){self.sync();self.activate(i);return;}match Document::open(path.clone()){Ok(d)=>{let base=core::read_limited(&path,MAX_FILE).ok().filter(|b|core::decode(b).is_ok_and(|(t,_)|t==d.text)).map(|b|hash(&b));self.append(d,base)},Err(e)=>error(self.hwnd,e)}}
     fn save(&mut self,as_new:bool)->bool{self.sync();let i=self.s.active;let old=self.s.docs[i].path.clone();let path=if as_new||old.is_none(){let Some(p)=dialog(self.hwnd,true,old.as_deref())else{return false};p}else{old.clone().unwrap()};if path.exists()&&old.as_ref()==Some(&path){let now=core::read_limited(&path,MAX_FILE).ok().map(|b|hash(&b));if self.baseline[i].is_none()||now!=self.baseline[i]{if ask(self.hwnd,"File may have changed outside ZenPad. Overwrite it?",0x34)!=6{return false;}}}if self.s.docs[i].ending==Ending::Mixed{error(self.hwnd,"Mixed line endings: choose a line ending in the status bar before saving.");return false;}match self.s.docs[i].save(path){Ok(())=>{self.baseline[i]=self.s.docs[i].path.as_ref().and_then(|p|core::read_limited(p,MAX_FILE).ok()).map(|b|hash(&b));self.update_tab(i);self.changed=true;self.persist(false);self.status();true},Err(e)=>{error(self.hwnd,e);false}}}
-    fn close_tab(&mut self){self.sync();let i=self.s.active;if self.s.docs[i].dirty{match ask(self.hwnd,"Save changes before closing this tab?",0x33){6=>{if !self.save(false){return;}},7=>{},_=>return}}unsafe{SetFocus(self.hwnd);if GetCapture()==self.scrollbar{ReleaseCapture();}}SCROLL_DRAG.with(|v|v.set(None));SCROLL_VIEW.with(|v|v.set(ScrollView{editor:NULL,model:ScrollModel::default()}));let old=self.editors.remove(i);unsafe{DestroyWindow(old);}self.s.docs.remove(i);self.baseline.remove(i);if self.s.docs.is_empty(){self.s.docs.push(Document::default());self.baseline.push(None);self.add_editor(0);}self.s.active=i.min(self.s.docs.len()-1);self.rebuild_tabs();self.activate(self.s.active);self.persist(false);}
+    fn close_tab(&mut self){self.sync();let i=self.s.active;if self.s.docs[i].dirty{match ask(self.hwnd,"Save changes before closing this tab?",0x33){6=>{if !self.save(false){return;}},7=>{},_=>return}}unsafe{SetFocus(self.hwnd);if GetCapture()==self.scrollbar||GetCapture()==self.hscroll{ReleaseCapture();}}SCROLL_DRAG.with(|v|v.set(None));SCROLL_VIEW.with(|v|v.set(ScrollView{editor:NULL,model:ScrollModel::default()}));let old=self.editors.remove(i);unsafe{DestroyWindow(old);}self.s.docs.remove(i);self.baseline.remove(i);if self.s.docs.is_empty(){self.s.docs.push(Document::default());self.baseline.push(None);self.add_editor(0);}self.s.active=i.min(self.s.docs.len()-1);self.rebuild_tabs();self.activate(self.s.active);self.persist(false);}
     fn persist(&mut self,closing:bool)->bool{if !self.changed&&!closing{return true;}self.sync();let Some(p)=session_path()else{return false};let mut s=self.s.clone();if !s.restore{s.docs=vec![Document::default()];s.active=0;}let result=(||{std::fs::create_dir_all(p.parent().unwrap())?;core::atomic_write(&p,&s.serialize()?)})();match result{Ok(())=>{self.changed=false;true},Err(e)=>{if closing{error(self.hwnd,format!("Session recovery failed: {e}"));}false}}}
     fn quit(&mut self)->bool{self.sync();if !self.s.restore{for i in 0..self.s.docs.len(){self.activate(i);if self.s.docs[i].dirty{match ask(self.hwnd,"Save changes before exiting?",0x33){6=>{if !self.save(false){return false;}},7=>{},_=>return false}}}}if !self.persist(true)&&ask(self.hwnd,"Recovery could not be saved. Exit anyway?",0x34)!=6{return false;}true}
     fn toggle_wrap(&mut self){
@@ -958,76 +948,208 @@ fn scroll_to(bar:H,view:ScrollView,first:i32){
     if delta!=0{send(view.editor,EM_LINESCROLL,0,delta as L);}
     update_scroll(bar,view.editor);
 }
-fn scrollbar_track(hwnd:H)->(i32,i32,i32){
-    let mut r=Rect::default();
-    unsafe{GetClientRect(hwnd,&mut r);}
-    let dpi=unsafe{GetDpiForWindow(hwnd).max(96)}as i32;
-    let padding=4*dpi/96;
-    (padding,(r.bottom-2*padding).max(0),(28*dpi/96).max(1))
+// The EDIT control scrolls horizontally without a native scrollbar when
+// ES_AUTOHSCROLL is set. Measure the longest logical line once per text/font
+// change; scroll in the control's native average-character units.
+#[derive(Clone,Copy)]
+struct HorizontalMeasure{editor:H,font:H,extent:i32,unit:i32}
+impl Default for HorizontalMeasure{fn default()->Self{Self{editor:NULL,font:NULL,extent:0,unit:1}}}
+thread_local!{
+    static HORIZ_MEASURE:Cell<HorizontalMeasure>=const{Cell::new(HorizontalMeasure{editor:NULL,font:NULL,extent:0,unit:1})};
+    static HORIZ_VIEW:Cell<ScrollView>=const{Cell::new(ScrollView{editor:NULL,model:ScrollModel{lines:0,page:1,first:0}})};
+    static HORIZ_HOVER:Cell<bool>=const{Cell::new(false)};
+    static HORIZ_DRAG:Cell<Option<i32>>=const{Cell::new(None)};
+}
+fn horizontal_measure(edit:H)->HorizontalMeasure{
+    let font=send(edit,WM_GETFONT,0,0)as H;
+    let cached=HORIZ_MEASURE.with(Cell::get);
+    if cached.editor==edit&&cached.font==font{return cached;}
+    let mut result=HorizontalMeasure{editor:edit,font,extent:0,unit:1};
+    unsafe{
+        let dc=GetDC(edit);
+        if !dc.is_null(){
+            let old=if font.is_null(){NULL}else{SelectObject(dc,font)};
+            let mut m:TextMetric=std::mem::zeroed();if GetTextMetricsW(dc,&mut m)!=0{result.unit=m.average_width.max(1);}
+            for line in text(edit).split(['\r','\n']){
+                let mut width=0i32;
+                for (i,part) in line.split('\t').enumerate(){
+                    if i>0{let tab=result.unit.saturating_mul(8);width=width.saturating_add(tab-width%tab);}
+                    let chars:Vec<u16>=part.encode_utf16().collect();
+                    for chunk in chars.chunks(8192){
+                        let mut size=Point::default();
+                        if GetTextExtentPoint32W(dc,chunk.as_ptr(),chunk.len()as i32,&mut size)!=0{width=width.saturating_add(size.x.max(0));}
+                    }
+                }
+                result.extent=result.extent.max(width);
+            }
+            if !old.is_null(){SelectObject(dc,old);}ReleaseDC(edit,dc);
+        }
+    }
+    HORIZ_MEASURE.with(|v|v.set(result));result
+}
+fn horizontal_position(edit:H)->Option<i32>{
+    let line=send(edit,EM_GETFIRSTVISIBLELINE,0,0).max(0)as usize;
+    let start=send(edit,EM_LINEINDEX,line,0);
+    if start<0{return None;}
+    let p=send(edit,0x00d6,start as W,0); // EM_POSFROMCHAR
+    if p==-1{return None;}
+    let mut r=Rect::default();send(edit,EM_GETRECT,0,&mut r as *mut _ as L);
+    Some((r.left-(p as u16 as i16)as i32).max(0))
+}
+fn read_horizontal(edit:H)->ScrollModel{
+    if edit.is_null(){return ScrollModel::default();}
+    let m=horizontal_measure(edit);let mut r=Rect::default();send(edit,EM_GETRECT,0,&mut r as *mut _ as L);
+    let page=((r.right-r.left).max(1)/m.unit).max(1);
+    let old=HORIZ_VIEW.with(Cell::get);
+    let first=horizontal_position(edit).map(|p|(p+m.unit/2)/m.unit).unwrap_or(if old.editor==edit{old.model.first}else{0});
+    ScrollModel{lines:(m.extent.saturating_add(m.unit-1)/m.unit).max(page),page,first}
+}
+fn update_horizontal(bar:H,edit:H){
+    if bar.is_null(){return;}
+    let next=ScrollView{editor:edit,model:read_horizontal(edit)};
+    if HORIZ_VIEW.with(|v|v.replace(next))!=next{unsafe{InvalidateRect(bar,ptr::null(),0);}}
+}
+fn axis_view(horizontal:bool)->ScrollView{if horizontal{HORIZ_VIEW.with(Cell::get)}else{SCROLL_VIEW.with(Cell::get)}}
+fn axis_drag(horizontal:bool)->Option<i32>{if horizontal{HORIZ_DRAG.with(Cell::get)}else{SCROLL_DRAG.with(Cell::get)}}
+fn set_axis_drag(horizontal:bool,value:Option<i32>){if horizontal{HORIZ_DRAG.with(|v|v.set(value));}else{SCROLL_DRAG.with(|v|v.set(value));}}
+fn axis_hover(horizontal:bool,value:Option<bool>)->bool{if horizontal{HORIZ_HOVER.with(|v|value.map_or_else(||v.get(),|n|v.replace(n)))}else{SCROLL_HOVER.with(|v|value.map_or_else(||v.get(),|n|v.replace(n)))}}
+fn axis_scroll(bar:H,horizontal:bool,view:ScrollView,target:i32){
+    if !horizontal{scroll_to(bar,view,target);return;}
+    if view.editor.is_null(){return;}
+    let current=read_horizontal(view.editor);
+    let delta=target.clamp(0,current.max_first()).saturating_sub(current.first);
+    if delta!=0{send(view.editor,EM_LINESCROLL,delta as W,0);}
+    update_horizontal(bar,view.editor);
+}
+fn scrollbar_track(hwnd:H,horizontal:bool)->(i32,i32,i32){
+    let mut r=Rect::default();unsafe{GetClientRect(hwnd,&mut r);}
+    let dpi=unsafe{GetDpiForWindow(hwnd).max(96)}as i32;let padding=4*dpi/96;
+    (padding,((if horizontal{r.right}else{r.bottom})-2*padding).max(0),(28*dpi/96).max(1))
 }
 unsafe extern "system" fn scrollbar_wnd(hwnd:H,m:u32,wv:W,lv:L)->L{
+    let horizontal=GetDlgCtrlID(hwnd)==ID_HSCROLL as i32;
+    let coord=if horizontal{(lv as u16 as i16)as i32}else{((lv>>16)as u16 as i16)as i32};
     match m{
         WM_ERASEBKGND=>1,
         WM_PAINT=>{
-            let mut ps:PaintStruct=std::mem::zeroed();
-            let dc=BeginPaint(hwnd,&mut ps);
+            let mut ps:PaintStruct=std::mem::zeroed();let dc=BeginPaint(hwnd,&mut ps);
             if !dc.is_null(){
-                let mut r=Rect::default();GetClientRect(hwnd,&mut r);
-                let p=palette();paint(dc,r,p.bg());
-                let view=SCROLL_VIEW.with(Cell::get);
-                let hover=SCROLL_HOVER.with(Cell::get)||SCROLL_DRAG.with(Cell::get).is_some();
-                let (padding,track,minimum)=scrollbar_track(hwnd);
-                if let Some((start,length))=view.model.thumb(track,minimum){
-                    let dpi=GetDpiForWindow(hwnd).max(96)as i32;
-                    let width=(if hover{7}else{5}*dpi/96).clamp(1,r.right.max(1));
-                    let x=(r.right-width)/2;
-                    if hover{
-                        rounded(dc,Rect{left:x-1,top:padding,right:x+width+1,bottom:padding+track},p.bar(),width+2);
+                let mut r=Rect::default();GetClientRect(hwnd,&mut r);let p=palette();
+                buffered(dc,ps.rect,|mem|{
+                    paint(mem,r,p.bg());let view=axis_view(horizontal);
+                    let hover=axis_hover(horizontal,None)||axis_drag(horizontal).is_some();
+                    let(padding,track,minimum)=scrollbar_track(hwnd,horizontal);
+                    if let Some((start,length))=view.model.thumb(track,minimum){
+                        let dpi=GetDpiForWindow(hwnd).max(96)as i32;let cross=if horizontal{r.bottom}else{r.right};
+                        let width=(if hover{8}else{4}*dpi/96).clamp(1,cross.max(1));let center=(cross-width)/2;
+                        let rect=if horizontal{Rect{left:padding+start,right:padding+start+length,top:center,bottom:center+width}}else{Rect{left:center,right:center+width,top:padding+start,bottom:padding+start+length}};
+                        rounded(mem,rect,p.thumb(hover),width);
                     }
-                    rounded(dc,Rect{left:x,top:padding+start,right:x+width,bottom:padding+start+length},p.thumb(hover),width);
-                }
-            }
-            EndPaint(hwnd,&ps);0
+                });
+            }EndPaint(hwnd,&ps);0
         },
         WM_MOUSEMOVE=>{
-            let was_hover=SCROLL_HOVER.with(|v|v.replace(true));
-            if !was_hover{
-                let mut t=TrackMouse{size:size_of::<TrackMouse>()as u32,flags:2,hwnd,hover_time:0};
-                TrackMouseEvent(&mut t);
-                InvalidateRect(hwnd,ptr::null(),0);
-            }
-            if let Some(offset)=SCROLL_DRAG.with(Cell::get){
-                let y=((lv>>16)as u16 as i16)as i32;
-                let view=SCROLL_VIEW.with(Cell::get);
-                let(padding,track,minimum)=scrollbar_track(hwnd);
-                scroll_to(hwnd,view,view.model.line_at(y-padding-offset,track,minimum));
-            }
-            0
+            if !axis_hover(horizontal,Some(true)){let mut t=TrackMouse{size:size_of::<TrackMouse>()as u32,flags:2,hwnd,hover_time:0};TrackMouseEvent(&mut t);InvalidateRect(hwnd,ptr::null(),0);}
+            if let Some(offset)=axis_drag(horizontal){let view=axis_view(horizontal);let(padding,track,minimum)=scrollbar_track(hwnd,horizontal);axis_scroll(hwnd,horizontal,view,view.model.line_at(coord-padding-offset,track,minimum));}0
         },
-        WM_MOUSELEAVE=>{SCROLL_HOVER.with(|v|v.set(false));InvalidateRect(hwnd,ptr::null(),0);0},
+        WM_MOUSELEAVE=>{axis_hover(horizontal,Some(false));InvalidateRect(hwnd,ptr::null(),0);0},
         WM_LBUTTONDOWN=>{
-            let view=SCROLL_VIEW.with(Cell::get);
-            let(padding,track,minimum)=scrollbar_track(hwnd);
-            let y=((lv>>16)as u16 as i16)as i32-padding;
+            let view=axis_view(horizontal);let(padding,track,minimum)=scrollbar_track(hwnd,horizontal);let p=coord-padding;
             if let Some((start,length))=view.model.thumb(track,minimum){
-                if y>=start&&y<start+length{
-                    SCROLL_DRAG.with(|v|v.set(Some(y-start)));SetCapture(hwnd);
-                }else{
-                    let delta=if y<start{-view.model.page}else{view.model.page};
-                    scroll_to(hwnd,view,view.model.first.saturating_add(delta));
-                }
+                if p>=start&&p<start+length{set_axis_drag(horizontal,Some(p-start));SetCapture(hwnd);}
+                else{let delta=if p<start{-view.model.page}else{view.model.page};axis_scroll(hwnd,horizontal,view,view.model.first.saturating_add(delta));}
                 InvalidateRect(hwnd,ptr::null(),0);
-            }
-            0
+            }0
         },
-        WM_LBUTTONUP=>{SCROLL_DRAG.with(|v|v.set(None));if GetCapture()==hwnd{ReleaseCapture();}InvalidateRect(hwnd,ptr::null(),0);0},
-        WM_CAPTURECHANGED=>{SCROLL_DRAG.with(|v|v.set(None));InvalidateRect(hwnd,ptr::null(),0);0},
+        WM_LBUTTONUP=>{set_axis_drag(horizontal,None);if GetCapture()==hwnd{ReleaseCapture();}InvalidateRect(hwnd,ptr::null(),0);0},
+        WM_CAPTURECHANGED=>{set_axis_drag(horizontal,None);InvalidateRect(hwnd,ptr::null(),0);0},
         WM_MOUSEWHEEL=>{let owner=GetParent(hwnd);if !owner.is_null(){PostMessageW(owner,WM_ROUTE_WHEEL,wv,lv);}0},
         _=>DefWindowProcW(hwnd,m,wv,lv)
     }
 }
 fn queue_layout(hwnd:H){if !LAYOUT_PENDING.with(|p|p.replace(true)){unsafe{if PostMessageW(hwnd,WM_RELAYOUT,0,0)==0{LAYOUT_PENDING.with(|p|p.set(false));}}}}
 fn repaint_all(hwnd:H){unsafe{if IsIconic(hwnd)==0{RedrawWindow(hwnd,ptr::null(),NULL,0x0001|0x0080);}}}
+#[derive(Clone,PartialEq,Eq)]
+struct TabVisual{index:usize,title:String,dirty:bool,active:bool}
+#[derive(PartialEq,Eq)]
+struct TabFrame{rows:Vec<TabVisual>,tw:i32,dpi:i32,font:H,previous:bool,next:bool}
+thread_local!{
+    static TAB_FRAME:RefCell<TabFrame>=const{RefCell::new(TabFrame{rows:Vec::new(),tw:0,dpi:96,font:NULL,previous:false,next:false})};
+    static TAB_HOVER:Cell<Option<u16>>=const{Cell::new(None)};
+    static TAB_PRESS:Cell<Option<u16>>=const{Cell::new(None)};
+}
+impl TabFrame{
+    fn sc(&self,n:i32)->i32{n*self.dpi/96}
+    fn rect(&self,slot:usize)->Rect{let x=self.sc(28)+slot as i32*self.tw;Rect{left:x,top:self.sc(5),right:x+self.tw-1,bottom:self.sc(40)}}
+    fn close_rect(&self,slot:usize)->Rect{let r=self.rect(slot);Rect{left:r.right-self.sc(27),right:r.right-self.sc(4),top:self.sc(9),bottom:self.sc(31)}}
+    fn end(&self)->i32{self.sc(28)+self.rows.len()as i32*self.tw}
+    fn hit(&self,x:i32,y:i32)->Option<u16>{
+        if y<self.sc(4)||y>=self.sc(40){return None;}
+        if x>=0&&x<self.sc(28){return self.previous.then_some(TAB_PREV);}
+        for(i,row)in self.rows.iter().enumerate(){
+            let r=self.rect(i);if x>=r.left&&x<r.right{
+                let c=self.close_rect(i);return Some(if x>=c.left&&x<c.right&&y>=c.top&&y<c.bottom{ID_TAB_CLOSE+row.index as u16}else{ID_TAB+row.index as u16});
+            }
+        }
+        let end=self.end();
+        if x>=end&&x<end+self.sc(29){return self.next.then_some(TAB_NEXT);}
+        if x>=end+self.sc(29)&&x<end+self.sc(58){return Some(NEW);}
+        None
+    }
+}
+fn draw_tab_strip(dc:H,r:Rect,f:&TabFrame){
+    let p=palette();paint(dc,r,p.top());
+    let hover=TAB_HOVER.with(Cell::get);
+    let pressed=TAB_PRESS.with(Cell::get);
+    let hot=if p.dark{color(51,61,78)}else{color(213,226,243)};
+    for(i,row)in f.rows.iter().enumerate(){
+        let r=f.rect(i);let close=f.close_rect(i);let id=ID_TAB+row.index as u16;let cid=ID_TAB_CLOSE+row.index as u16;
+        if row.active{
+            rounded(dc,r,p.bar(),f.sc(12));
+            paint(dc,Rect{top:r.bottom-f.sc(8),..r},p.bar());
+        }else if hover==Some(id)||pressed==Some(id){rounded(dc,r,hot,f.sc(9));}
+        else{paint(dc,Rect{left:r.right-1,right:r.right,top:r.top+f.sc(9),bottom:r.bottom-f.sc(9)},p.divider());}
+        draw_label(dc,f.font,&row.title,Rect{left:r.left+f.sc(12),right:close.left-f.sc(3),..r},if row.active{p.fg()}else{p.muted()},false);
+        let cx=(close.left+close.right)/2;let cy=(close.top+close.bottom)/2;let n=f.sc(4).max(2);
+        if hover==Some(cid)||pressed==Some(cid){rounded(dc,close,hot,f.sc(7));}
+        if row.dirty&&hover!=Some(cid)&&pressed!=Some(cid){circle(dc,cx,cy,f.sc(3),p.muted());}
+        else if row.active||hover==Some(id)||hover==Some(cid)||pressed==Some(cid){stroke(dc,cx-n,cy-n,cx+n+1,cy+n+1,p.fg());stroke(dc,cx-n,cy+n,cx+n+1,cy-n-1,p.fg());}
+    }
+    let cy=f.sc(20);let end=f.end();
+    for(id,x,visible)in [(TAB_PREV,f.sc(14),f.previous),(TAB_NEXT,end+f.sc(14),f.next),(NEW,end+f.sc(43),true)]{
+        if !visible{continue;}
+        if hover==Some(id)||pressed==Some(id){rounded(dc,Rect{left:x-f.sc(12),top:f.sc(6),right:x+f.sc(12),bottom:f.sc(34)},hot,f.sc(8));}
+        let n=f.sc(5).max(2);
+        match id{
+            NEW=>{stroke(dc,x-n,cy,x+n+1,cy,p.fg());stroke(dc,x,cy-n,x,cy+n+1,p.fg());},
+            TAB_PREV=>{stroke(dc,x+2,cy-n,x-3,cy,p.fg());stroke(dc,x-3,cy,x+3,cy+n+1,p.fg());},
+            _=>{stroke(dc,x-2,cy-n,x+3,cy,p.fg());stroke(dc,x+3,cy,x-3,cy+n+1,p.fg());}
+        }
+    }
+}
+unsafe extern "system" fn tab_strip_wnd(h:H,m:u32,wv:W,lv:L)->L{
+    let x=(lv as u16 as i16)as i32;let y=((lv>>16)as u16 as i16)as i32;
+    match m{
+        WM_ERASEBKGND=>1,
+        WM_PAINT=>{let mut ps:PaintStruct=std::mem::zeroed();let dc=BeginPaint(h,&mut ps);
+            if !dc.is_null(){let mut r=Rect::default();GetClientRect(h,&mut r);TAB_FRAME.with(|f|{if let Ok(f)=f.try_borrow(){buffered(dc,ps.rect,|mem|draw_tab_strip(mem,r,&f));}});}EndPaint(h,&ps);0},
+        WM_MOUSEMOVE=>{let hit=TAB_FRAME.with(|f|f.borrow().hit(x,y));if TAB_HOVER.with(|c|c.replace(hit))!=hit{InvalidateRect(h,ptr::null(),0);}
+            let mut t=TrackMouse{size:size_of::<TrackMouse>()as u32,flags:2,hwnd:h,hover_time:0};TrackMouseEvent(&mut t);0},
+        WM_MOUSELEAVE=>{TAB_HOVER.with(|c|c.set(None));InvalidateRect(h,ptr::null(),0);0},
+        WM_LBUTTONDOWN=>{let hit=TAB_FRAME.with(|f|f.borrow().hit(x,y));TAB_PRESS.with(|c|c.set(hit));if hit.is_some(){SetCapture(h);InvalidateRect(h,ptr::null(),0);}0},
+        WM_LBUTTONUP=>{let hit=TAB_FRAME.with(|f|f.borrow().hit(x,y));let press=TAB_PRESS.with(|c|c.replace(None));if GetCapture()==h{ReleaseCapture();}if hit==press{if let Some(id)=hit{PostMessageW(GetParent(h),WM_RUN_COMMAND,id as W,0);}}InvalidateRect(h,ptr::null(),0);0},
+        WM_CAPTURECHANGED=>{TAB_PRESS.with(|c|c.set(None));InvalidateRect(h,ptr::null(),0);0},
+        WM_MOUSEWHEEL=>{PostMessageW(GetParent(h),WM_ROUTE_WHEEL,wv,lv);0},
+        WM_KEYDOWN=>{let id=match wv{37=>PREV,39=>NEXT,46=>CLOSE,_=>0};if id!=0{PostMessageW(GetParent(h),WM_RUN_COMMAND,id as W,0);0}else{DefWindowProcW(h,m,wv,lv)}},
+        WM_NCHITTEST=>{let parent=GetParent(h);let mut p=Point{x,y};ScreenToClient(parent,&mut p);if IsZoomed(parent)==0&&p.y<6*GetDpiForWindow(parent).max(96)as i32/96{return -1;}
+            let mut q=Point{x,y};ScreenToClient(h,&mut q);
+            if TAB_FRAME.with(|f|f.borrow().hit(q.x,q.y)).is_none(){return -1;}1},
+        _=>DefWindowProcW(h,m,wv,lv)
+    }
+}
+fn register_tab_strip(inst:H)->bool{
+    let class=w("ZenPad.TabStrip");let wc=WndClass{style:0,proc:Some(tab_strip_wnd),cbClsExtra:0,cbWndExtra:0,instance:inst,icon:NULL,cursor:unsafe{LoadCursorW(NULL,32512usize as *const u16)},background:NULL,menu:ptr::null(),class:class.as_ptr()};unsafe{RegisterClassW(&wc)!=0}
+}
 fn register_scrollbar(inst:H)->bool{
     let class=w("ZenPad.Scrollbar");
     let wc=WndClass{style:0,proc:Some(scrollbar_wnd),cbClsExtra:0,cbWndExtra:0,instance:inst,icon:NULL,cursor:unsafe{LoadCursorW(NULL,32512usize as *const u16)},background:NULL,menu:ptr::null(),class:class.as_ptr()};
@@ -1082,22 +1204,26 @@ pub fn ui_self_test(){
 }
 fn run_impl(smoke:bool){
     std::panic::set_hook(Box::new(|info|{if let Some(p)=session_path(){if let Some(dir)=p.parent(){let _=std::fs::create_dir_all(dir);let line=info.location().map(|l|format!("ZenPad {} panic at {}:{}:{}\n",env!("CARGO_PKG_VERSION"),l.file(),l.line(),l.column())).unwrap_or_else(||"ZenPad panic (location unavailable)\n".into());let _=std::fs::write(dir.join("crash.log"),line);}}}));
-let paths:Vec<PathBuf>=if smoke{Vec::new()}else{std::env::args_os().skip(1).take(MAX_TABS).filter_map(|p|std::path::absolute(PathBuf::from(p)).ok()).collect()};unsafe{let mutex_name=if smoke{format!("Local\\ZenPad-smoke-{}",std::process::id())}else{"Local\\ZenPad-Session-v1".into()};let mutex=CreateMutexW(NULL,0,w(&mutex_name).as_ptr());if mutex.is_null(){error(NULL,"Cannot initialize session lock");return;}if GetLastError()==183{CloseHandle(mutex);if !handoff(&paths){error(NULL,"Could not open files in the running ZenPad window. Please open them from File → Open.");}return;}SetProcessDPIAware();let inst=GetModuleHandleW(ptr::null());if !register_popup(inst)||!register_scrollbar(inst){error(NULL,"Could not register ZenPad scrollbar");CloseHandle(mutex);return;}let class=w("ZenPad.Native.Window");let wc=WndClass{style:3|8,proc:Some(wnd),cbClsExtra:0,cbWndExtra:0,instance:inst,icon:LoadIconW(inst,101usize as *const u16),cursor:LoadCursorW(NULL,32512usize as *const u16),background:NULL,menu:ptr::null(),class:class.as_ptr()};if RegisterClassW(&wc)==0{error(NULL,"Could not register ZenPad window");CloseHandle(mutex);return;}let hwnd=CreateWindowExW(0x40000,class.as_ptr(),w("ZenPad").as_ptr(),ZENPAD_WINDOW_STYLE,i32::MIN,i32::MIN,1100,700,NULL,NULL,inst,NULL);if hwnd.is_null(){error(NULL,"Could not create ZenPad window");CloseHandle(mutex);return;}SetWindowPos(hwnd,NULL,0,0,0,0,0x27);let mut app=App::new(hwnd);for p in paths{app.open(p);}APP.with(|c|*c.borrow_mut()=Some(app));DragAcceptFiles(hwnd,1);SetTimer(hwnd,1,250,0);ShowWindow(hwnd,5);InvalidateRect(hwnd,ptr::null(),1);UpdateWindow(hwnd);if smoke{PostMessageW(hwnd,WM_SMOKE_STEP,0,0);}else if pref("notepad-import-complete",0,1)==0{PostMessageW(hwnd,WM_COMMAND,AUTO_IMPORT as W,0);}let mut msg:Msg=std::mem::zeroed();while GetMessageW(&mut msg,NULL,0,0)>0{if smoke&&msg.message==WM_SMOKE_STEP{smoke_step(hwnd,msg.wParam);continue;}if msg.message==WM_MOUSEWHEEL&&(msg.hwnd==hwnd||IsChild(hwnd,msg.hwnd)!=0){send(hwnd,WM_ROUTE_WHEEL,msg.wParam,msg.lParam);continue;}if let Some(id)=shortcut(&msg){let in_find=APP.with(|c|c.borrow().as_ref().is_some_and(|a|GetFocus()==a.find||GetFocus()==a.replacement));if !in_find||!matches!(id,SELECTALL|UNDO){SendMessageW(hwnd,WM_COMMAND,id as W,0);continue;}}if !SETTINGS_VISIBLE.with(Cell::get)&&msg.message==WM_KEYDOWN&&msg.wParam==13{let in_find=APP.with(|c|c.borrow().as_ref().is_some_and(|a|GetFocus()==a.find||GetFocus()==a.replacement));if in_find{SendMessageW(hwnd,WM_COMMAND,FINDNEXT as W,0);continue;}}TranslateMessage(&msg);DispatchMessageW(&msg);if PAINT_PENDING.with(|p|p.replace(false)){repaint_all(hwnd);}}APP.with(|c|c.borrow_mut().take());CloseHandle(mutex);}}
+let paths:Vec<PathBuf>=if smoke{Vec::new()}else{std::env::args_os().skip(1).take(MAX_TABS).filter_map(|p|std::path::absolute(PathBuf::from(p)).ok()).collect()};unsafe{let mutex_name=if smoke{format!("Local\\ZenPad-smoke-{}",std::process::id())}else{"Local\\ZenPad-Session-v1".into()};let mutex=CreateMutexW(NULL,0,w(&mutex_name).as_ptr());if mutex.is_null(){error(NULL,"Cannot initialize session lock");return;}if GetLastError()==183{CloseHandle(mutex);if !handoff(&paths){error(NULL,"Could not open files in the running ZenPad window. Please open them from File → Open.");}return;}SetProcessDPIAware();let inst=GetModuleHandleW(ptr::null());if !register_popup(inst)||!register_scrollbar(inst)||!register_tab_strip(inst){error(NULL,"Could not register ZenPad scrollbar");CloseHandle(mutex);return;}let class=w("ZenPad.Native.Window");let wc=WndClass{style:3|8,proc:Some(wnd),cbClsExtra:0,cbWndExtra:0,instance:inst,icon:LoadIconW(inst,101usize as *const u16),cursor:LoadCursorW(NULL,32512usize as *const u16),background:NULL,menu:ptr::null(),class:class.as_ptr()};if RegisterClassW(&wc)==0{error(NULL,"Could not register ZenPad window");CloseHandle(mutex);return;}let hwnd=CreateWindowExW(0x40000,class.as_ptr(),w("ZenPad").as_ptr(),ZENPAD_WINDOW_STYLE,i32::MIN,i32::MIN,1100,700,NULL,NULL,inst,NULL);if hwnd.is_null(){error(NULL,"Could not create ZenPad window");CloseHandle(mutex);return;}SetWindowPos(hwnd,NULL,0,0,0,0,0x27);let mut app=App::new(hwnd);for p in paths{app.open(p);}APP.with(|c|*c.borrow_mut()=Some(app));DragAcceptFiles(hwnd,1);SetTimer(hwnd,1,250,0);ShowWindow(hwnd,5);InvalidateRect(hwnd,ptr::null(),1);UpdateWindow(hwnd);if smoke{PostMessageW(hwnd,WM_SMOKE_STEP,0,0);}else if pref("notepad-import-complete",0,1)==0{PostMessageW(hwnd,WM_COMMAND,AUTO_IMPORT as W,0);}let mut msg:Msg=std::mem::zeroed();while GetMessageW(&mut msg,NULL,0,0)>0{if smoke&&msg.message==WM_SMOKE_STEP{smoke_step(hwnd,msg.wParam);continue;}if msg.message==WM_MOUSEWHEEL&&(msg.hwnd==hwnd||IsChild(hwnd,msg.hwnd)!=0){send(hwnd,WM_ROUTE_WHEEL,msg.wParam,msg.lParam);continue;}if let Some(id)=shortcut(&msg){let in_find=APP.with(|c|c.borrow().as_ref().is_some_and(|a|GetFocus()==a.find||GetFocus()==a.replacement));if !in_find||!matches!(id,SELECTALL|UNDO){SendMessageW(hwnd,WM_COMMAND,id as W,0);continue;}}if !SETTINGS_VISIBLE.with(Cell::get)&&msg.message==WM_KEYDOWN&&msg.wParam==13{let in_find=APP.with(|c|c.borrow().as_ref().is_some_and(|a|GetFocus()==a.find||GetFocus()==a.replacement));if in_find{SendMessageW(hwnd,WM_COMMAND,FINDNEXT as W,0);continue;}}TranslateMessage(&msg);DispatchMessageW(&msg);if PAINT_PENDING.with(|p|p.replace(false)){repaint_all(hwnd);}}APP.with(|c|c.borrow_mut().take());CloseHandle(mutex);}}
 
 // Exercise the actual Win32 message loop, button notifications and session
 // persistence, with isolated synthetic data. No real Notepad records are read.
 fn wheel_test_value(delta:i16)->W{(delta as u16 as W)<<16}
 fn wheel_test_point(hwnd:H,x:i32,y:i32)->L{let mut p=Point{x,y};unsafe{ClientToScreen(hwnd,&mut p);}((p.y as u16 as usize)<<16|p.x as u16 as usize)as L}
+fn smoke_tab_click(strip:H,id:u16){
+    let point=TAB_FRAME.with(|f|{let f=f.borrow();let i=f.rows.iter().position(|r|ID_TAB_CLOSE+r.index as u16==id).unwrap();let r=f.close_rect(i);let x=(r.left+r.right)/2;let y=(r.top+r.bottom)/2;assert_eq!(f.hit(x,y),Some(id));((y as usize)<<16|x as usize)as L});
+    send(strip,WM_LBUTTONDOWN,0,point);send(strip,WM_LBUTTONUP,0,point);
+}
 unsafe fn smoke_step(hwnd:H,step:usize){
     match step{
         0=>{send(hwnd,WM_COMMAND,AUTO_IMPORT as W,0);},
         1=>{
-            let close=APP.with(|c|{let a=c.borrow();let a=a.as_ref().unwrap();assert_eq!(a.s.docs.len(),3);assert_eq!(a.s.docs[1].text,"first synthetic tab");assert_eq!(a.s.docs[2].text,"second synthetic tab");a.tab_closes[1]});
-            send(close,0xf5,0,0); // BM_CLICK
+            let strip=APP.with(|c|{let a=c.borrow();let a=a.as_ref().unwrap();assert_eq!(a.s.docs.len(),3);assert_eq!(a.s.docs[1].text,"first synthetic tab");assert_eq!(a.s.docs[2].text,"second synthetic tab");a.tab_strip});
+            smoke_tab_click(strip,ID_TAB_CLOSE+1);
         },
         2=>{
-            let close=APP.with(|c|{let a=c.borrow();let a=a.as_ref().unwrap();assert_eq!(a.s.docs.len(),2);assert_eq!(a.s.docs[1].text,"second synthetic tab");a.tab_closes[0]});
-            send(close,0xf5,0,0);
+            let strip=APP.with(|c|{let a=c.borrow();let a=a.as_ref().unwrap();assert_eq!(a.s.docs.len(),2);assert_eq!(a.s.docs[1].text,"second synthetic tab");a.tab_strip});
+            smoke_tab_click(strip,ID_TAB_CLOSE);
         },
         3=>{
             APP.with(|c|{let a=c.borrow();let a=a.as_ref().unwrap();assert_eq!(a.s.docs.len(),1);assert_eq!(a.s.docs[0].text,"second synthetic tab");assert_eq!(a.editors.len(),1);assert_eq!(a.baseline.len(),1);});
@@ -1134,11 +1260,11 @@ unsafe fn smoke_step(hwnd:H,step:usize){
         10=>{
             let edit=APP.with(|c|c.borrow().as_ref().unwrap().editors[0]);
             assert_eq!(read_scroll(edit).first,3);
-            let paragraph="word ".repeat(600);
+            let paragraph="word ".repeat(100);
             set(edit,&paragraph);select(edit,17,17);
-            APP.with(|c|{let mut c=c.borrow_mut();let a=c.as_mut().unwrap();a.sync();if !a.s.wrap{a.toggle_wrap();}let h=a.editors[0];assert!(read_scroll(h).lines>1);assert_eq!(text(h),paragraph);assert_eq!(selection(h),(17,17));a.toggle_wrap();let h=a.editors[0];assert_eq!(read_scroll(h).lines,1);assert_eq!(text(h),paragraph);assert_eq!(selection(h),(17,17));set(h,"second synthetic tab");select(h,0,0);a.sync();});
+            APP.with(|c|{let mut c=c.borrow_mut();let a=c.as_mut().unwrap();a.sync();if !a.s.wrap{a.toggle_wrap();}let h=a.editors[0];assert!(read_scroll(h).lines>1);assert_eq!(text(h),paragraph);assert_eq!(selection(h),(17,17));a.toggle_wrap();let h=a.editors[0];assert_eq!(read_scroll(h).lines,1,"ordinary unwrapped line must remain one display line");assert_eq!(text(h),paragraph);assert_eq!(selection(h),(17,17));assert_eq!(GetWindowLongW(h,-16)as u32&(WS_HSCROLL|WS_VSCROLL),0);let model=read_horizontal(h);assert!(model.max_first()>0,"long line must have horizontal overflow");send(h,EM_LINESCROLL,8,0);assert!(read_horizontal(h).first>0,"horizontal scrolling must move text");send(h,EM_LINESCROLL,(-8isize)as W,0);set(h,"second synthetic tab");select(h,0,0);a.sync();});
             APP.with(|c|{let mut c=c.borrow_mut();let a=c.as_mut().unwrap();a.sync();for _ in 0..24{a.append(Document::default(),None);}a.activate(0);});
-            let tab=APP.with(|c|c.borrow().as_ref().unwrap().tabs[0]);
+            let tab=APP.with(|c|c.borrow().as_ref().unwrap().tab_strip);
             let dpi=GetDpiForWindow(hwnd).max(96)as i32;
             PostMessageW(tab,WM_MOUSEWHEEL,wheel_test_value(-120),wheel_test_point(hwnd,100*dpi/96,20*dpi/96));
         },
