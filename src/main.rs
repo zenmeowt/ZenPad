@@ -11,7 +11,6 @@ mod search;
 mod update;
 #[cfg(any(windows,test))]
 mod writing;
-#[cfg(any(windows,test))]
 mod text_offsets;
 #[cfg(any(windows,test))]
 mod recent;
@@ -19,6 +18,13 @@ mod recent;
 mod spelling;
 
 fn main() {
+    if std::env::args_os().any(|arg| arg=="--benchmark"){
+        let sample="ZenPad Unicode 😀 sample line\r\n".repeat(100_000);
+        let start=std::time::Instant::now();let index=text_offsets::LineIndex::new(&sample);let build=start.elapsed();
+        let start=std::time::Instant::now();for n in 0..100_000{std::hint::black_box(index.position(n*19));}let lookup=start.elapsed();
+        let report=format!("document_bytes={}\nline_index_build_us={}\n100k_cursor_lookups_us={}\n",sample.len(),build.as_micros(),lookup.as_micros());
+        if let Err(e)=std::fs::write("zenpad-benchmark.txt",report){eprintln!("{e}");std::process::exit(1);}return;
+    }
     #[cfg(windows)]
     if std::env::args_os().any(|arg| arg == "--ui-self-test") { win::ui_self_test(); return; }
     if std::env::args_os().any(|arg| arg == "--self-test") {

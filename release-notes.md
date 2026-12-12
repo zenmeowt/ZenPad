@@ -1,9 +1,8 @@
-# What's new in ZenPad v0.1.19
+# What's new in ZenPad v0.1.20
 
-- Drag tabs to reorder with an insertion indicator and overflow-arrow scrolling.
-- Escape cancels a drag; accidental small pointer movements remain clicks.
-- Preserve each existing editor, undo history, document and file baseline while reordering.
-- Ctrl+Tab and Ctrl+Shift+Tab now cycle across the first and last tabs.
-- Add tests for drop boundaries, real tab dragging, cancellation and undo preservation.
+- Independent windows and separate recovery workspaces, with durable tab transfer and Open saved window.
+- Cached logical-line indexing for faster cursor-only status refresh.
+- Per-monitor DPI handling and F6/Tab keyboard navigation.
+- Reproducible synthetic line-index benchmark.
 
-No AI integration. Physical drag interaction still requires desktop verification. Experimental release; unsigned binaries.
+Secondary windows reopen explicitly. Cross-process undo history does not transfer; close secondary windows before updating. Visual Markdown, full accessibility, Mica, Snap Layouts and page setup remain outstanding. Experimental release; unsigned binaries.
