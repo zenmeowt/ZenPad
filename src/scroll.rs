@@ -68,3 +68,26 @@ mod tests {
         assert_eq!(s.thumb(0, 24), None);
     }
 }
+
+ /// Accumulate sub-detent precision wheel input without losing signed deltas.
+ #[derive(Clone,Copy,Debug,Default)]
+ pub struct WheelAccumulator { remainder:i32 }
+ impl WheelAccumulator {
+     pub const fn new()->Self{Self{remainder:0}}
+     pub fn push(&mut self,delta:i32)->i32{
+         let total=self.remainder.saturating_add(delta);
+         self.remainder=total%120;
+         total/120
+     }
+ }
+ #[cfg(test)]
+ #[test]
+ fn wheel_precision_and_direction(){
+     let mut w=WheelAccumulator::new();
+     assert_eq!(w.push(-30),0);
+     assert_eq!(w.push(-90),-1);
+     assert_eq!(w.push(240),2);
+     assert_eq!(w.push(60),0);
+     assert_eq!(w.push(-60),0);
+     assert_eq!(w.push(120),1);
+ }

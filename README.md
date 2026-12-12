@@ -65,3 +65,7 @@ License: MIT. ZenPad is not affiliated with Microsoft.
 ## Theme-consistent popups and import fallback (0.1.6)
 
 File/Edit/View and status menus and normal application-owned confirmations use a custom native themed popup. System file picker dialogs and emergency startup errors can still use Windows UI. The frame suppresses legacy nonclient painting, and status text is rendered directly. If active window records cannot be decoded, manual import can explicitly recover checksum-valid tab-cache records as unsaved copies; this may include older cached tabs. Automatic import does not use this fallback. A counts-only report is written to `%LOCALAPPDATA%\\ZenPad\\notepad-import-report.txt` when the cache directory is readable. The current Notepad version is not guaranteed compatible.
+
+## Mouse-wheel routing (0.1.7)
+
+Vertical wheel messages targeted at the main window or its children are routed once to the active editor or Settings. The editor uses its native line-scroll operation, respecting the Windows wheel-lines preference (including page scrolling and zero lines). Partial wheel deltas accumulate by target. The smoke test posts wheel messages to the editor, custom scrollbar and Settings row and asserts that scroll positions actually change. Horizontal wheel/gesture support is not changed.
