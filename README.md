@@ -30,7 +30,7 @@ Inspired by Windows 11 Notepad, with a focus on a compact interface, local docum
 | :--: | --- | --- |
 | <img src="assets/icons/tabs.svg" width="24" alt=""> | **Tabbed workspace** | Multiple documents, individual close controls, unsaved indicators, scrollable tabs and a subtle new-tab animation with a persistent active-tab accent. |
 | <img src="assets/icons/theme.svg" width="24" alt=""> | **Native appearance** | Light, dark and system themes, layered glass-inspired colors and custom scrollbars. |
-| <img src="assets/icons/search.svg" width="24" alt=""> | **Editing tools** | Find, replace, go to line, clipboard, undo, zoom, word wrap and Markdown source formatting. |
+| <img src="assets/icons/search.svg" width="24" alt=""> | **Editing tools** | Find, replace, go to line, clipboard, undo/redo, match-case and whole-word options, zoom, word wrap and Markdown source formatting. |
 | <img src="assets/icons/recovery.svg" width="24" alt=""> | **Local recovery** | Restore supported open documents and unsaved edits between launches. |
 | <img src="assets/icons/import.svg" width="24" alt=""> | **Notepad migration** | Read supported Windows Notepad sessions without modifying the originals. |
 | <img src="assets/icons/update.svg" width="24" alt=""> | **Release updates** | GitHub release checking, release notes and opt-in installer updates. |
@@ -55,7 +55,7 @@ To use ZenPad as your default editor, install it and choose **Open with → Choo
 
 <sub>Illustrated feature overview; actual layout may differ.</sub>
 
-The gear opens settings for theme, font, word wrap, formatting visibility, previous-session recovery and import. ZenPad checks GitHub for new releases at startup; **Update now** downloads and checks the installer, saves session recovery and launches the installer after the editor exits. **Later** keeps the current version. The portable version opens the release page instead. Windows PowerShell is required for the updater. Updates install in place, remove their temporary installer and checksum after the installer exits, and clean recognized older caches on startup. Abandoned newer caches are eligible after 24 hours without changes. Failed or cancelled downloads are cleaned when possible; locked files are retried at startup. Unknown files, linked directories, document data and recovery files are excluded. End-to-end live updating still requires manual verification.
+The gear opens settings for theme, native font selection, word wrap, formatting visibility, previous-session recovery and import. ZenPad checks GitHub for new releases at startup; **Update now** downloads and checks the installer, saves session recovery and launches the installer after the editor exits. **Later** keeps the current version. The portable version opens the release page instead. Windows PowerShell is required for the updater. Updates install in place, remove their temporary installer and checksum after the installer exits, and clean recognized older caches on startup. Abandoned newer caches are eligible after 24 hours without changes. Failed or cancelled downloads are cleaned when possible; locked files are retried at startup. Unknown files, linked directories, document data and recovery files are excluded. End-to-end live updating still requires manual verification.
 
 ### Writing and proofing
 
@@ -67,6 +67,7 @@ Use **Writing tools** or F7 to check the selected text or the next bounded regio
 | --- | --- |
 | Ctrl+N / Ctrl+O | New tab / Open |
 | Ctrl+Z / Ctrl+Y | Undo / Redo |
+| Ctrl+P | Print |
 | Ctrl+S / Ctrl+Shift+S | Save / Save as |
 | Ctrl+Alt+S | Save all |
 | Ctrl+W / Ctrl+Shift+W | Close tab / Close window |
@@ -77,6 +78,10 @@ Use **Writing tools** or F7 to check the selected text or the next bounded regio
 | Esc | Close search panel or return from Settings |
 | Ctrl++ / Ctrl+- | Zoom |
 | Alt+F4 | Close window |
+
+### Recent files and printing
+
+The File menu includes a bounded local list of up to eight recently opened or saved files. Clear it from Recent files, or turn history off in Settings. Font family opens the Windows font chooser (8–36 pt), and Ctrl+P opens the Windows printer dialog. Printing uses a separate black-text RichEdit snapshot; it supports the whole document or a selected range. Print preview, page setup, page-range selection and physical printer testing remain outstanding.
 
 ## Import from Windows Notepad
 
@@ -118,7 +123,7 @@ The [CI workflow](.github/workflows/build.yml) runs Linux and Windows core tests
 
 ## Current limitations
 
-ZenPad uses the system RichEdit engine (msftedit.dll) in plain-text mode, keeping file and recovery formats intact. Word wrap changes in place, and undo/redo is multi-level. Horizontal scrollbar extent is measured and very long lines still need verification. Markdown is source formatting, not visual rich text. Search is literal and case-sensitive. Glass appearance is a layered tint rather than actual desktop blur. Full Notepad parity, AI-powered rewriting (intentionally omitted), separate windows, printing, drag-to-reorder tabs, arbitrary fonts and Snap Layout hover are not implemented. System file pickers use native Windows UI. Physical UI testing, live updates and memory/startup benchmarking remain outstanding.
+ZenPad uses the system RichEdit engine (msftedit.dll) in plain-text mode, keeping file and recovery formats intact. Word wrap changes in place, and undo/redo is multi-level. Horizontal scrollbar extent is measured and very long lines still need verification. Markdown is source formatting, not visual rich text. Search is literal with optional case matching and whole-word filters (Unicode lowercase comparison, not full Unicode case folding or regex). Glass appearance is a layered tint rather than actual desktop blur. Full Notepad parity, AI-powered rewriting (intentionally omitted), separate windows, visual Markdown editing, page setup, drag-to-reorder tabs and Snap Layout hover are not implemented. System file pickers use native Windows UI. Physical UI testing, live updates and memory/startup benchmarking remain outstanding.
 
 ## Contributing
 

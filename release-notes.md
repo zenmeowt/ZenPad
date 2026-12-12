@@ -1,9 +1,9 @@
-# What's new in ZenPad v0.1.16
+# What's new in ZenPad v0.1.17
 
-- Migrate document controls to system RichEdit in plain-text mode, with CRLF/UTF-16 offset conversion.
-- Enable native Windows live spelling underlines where typing services support them.
-- Change word wrap in place, preserving the editor and multi-level undo history.
-- Add Redo (Ctrl+Y or Ctrl+Shift+Z) and pixel-based horizontal movement.
-- Keep documents, imports, settings and recovery formats unchanged; no AI integration.
+- Native RichEdit engine, live spelling flags, in-place word wrap and multi-level undo/redo from v0.1.16.
+- Add Match case and Whole word controls to Find and Replace.
+- Add private local recent-file history with clear and disable options.
+- Add Windows font chooser and native printing for full documents or selected text.
+- Correct the RichEdit text retrieval ABI to match the Windows SDK.
 
-Native proofing depends on Windows language services. Real desktop underlines, wrapping and rendering require manual verification. Experimental release; unsigned binaries.
+No AI integration. Physical printing, actual red underlines and desktop appearance require manual verification. Page setup, separate windows and visual Markdown are not yet implemented.
