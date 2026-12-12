@@ -1,0 +1,16 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+#[cfg(windows)]
+mod win;
+
+fn main() {
+    if std::env::args_os().any(|arg| arg == "--self-test") {
+        let mut session = zenpad::Session::default();
+        session.docs[0].text = "ZenPad\r\nUnicode: 日本".into();
+        let ok = session.serialize().ok().and_then(|bytes| zenpad::Session::deserialize(&bytes).ok()).as_ref() == Some(&session);
+        std::process::exit(if ok { 0 } else { 1 });
+    }
+    #[cfg(windows)]
+    win::run();
+    #[cfg(not(windows))]
+    eprintln!("ZenPad's native UI requires Windows. Run cargo test for the portable document core.");
+}

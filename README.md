@@ -1,6 +1,6 @@
 # ZenPad
 
-An independent native Windows text editor inspired by modern Windows 11 Notepad. Rust + Win32, no Electron, WebView, .NET runtime, network access or telemetry. This is an **uncompiled first source preview**, not a claim of full Notepad parity.
+An independent native Windows text editor inspired by modern Windows 11 Notepad. Rust + Win32, no Electron, WebView, .NET runtime, network access or telemetry. This is an **experimental first source preview**, not a claim of full Notepad parity.
 
 ## Features in source
 
@@ -10,7 +10,7 @@ An independent native Windows text editor inspired by modern Windows 11 Notepad.
 - Markdown **source** formatting: headings, bullets, bold, italic, strike, links, table template.
 - UTF-8, UTF-8 BOM, UTF-16 LE/BE with BOM, Windows-1252 fallback. CRLF/LF/CR selection. Mixed endings are detected and must be explicitly converted before saving.
 - Bounded local session recovery, UTF-16 selection offsets, per-tab text controls, single-instance guard, atomic saves and warning on detected external change.
-- Portable binary and optional per-user Inno Setup installer build workflow. Version tags publish prereleases after successful CI.
+- Portable binary and optional per-user Inno Setup installer build workflow. The main branch publishes a versioned experimental prerelease after successful CI. Existing release assets are not overwritten.
 
 ## Build
 
