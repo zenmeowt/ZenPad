@@ -95,7 +95,7 @@ fn materialize(t:Tab)->io::Result<Imported>{
     let markdown=t.markdown||path.as_ref().and_then(|p|p.extension()).is_some_and(|x|x.eq_ignore_ascii_case("md"));
     Ok(Imported{doc:Document{path,text,encoding:t.encoding,ending,dirty,markdown},wrap:t.wrap,selection:t.selection})
 }
-pub struct ImportReport{pub tabs:Vec<Imported>,pub skipped:usize,pub active:usize}
+pub struct ImportReport{pub tabs:Vec<Imported>,pub skipped:usize,pub active:usize,pub windows:usize}
 pub fn read_session(root:&Path,limit:usize)->io::Result<ImportReport>{
     let mut windows:BTreeMap<String,Window>=BTreeMap::new();let mut skipped=0usize;
     for entry in fs::read_dir(root.join("WindowState"))?.take(1024){
@@ -126,7 +126,7 @@ pub fn read_session(root:&Path,limit:usize)->io::Result<ImportReport>{
             _=>skipped+=1
         }
     }}
-    Ok(ImportReport{tabs,skipped,active})
+    Ok(ImportReport{tabs,skipped,active,windows:windows.len()})
 }
 #[cfg(test)]
 mod tests{
