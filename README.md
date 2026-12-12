@@ -26,6 +26,12 @@ Start-Process .\target\release\zenpad.exe -Wait
 
 GitHub Actions runs core tests on Windows and Ubuntu, compiles Windows native code, invokes a noninteractive executable self-test, and prepares installer/portable artifacts when successful. No compiler was available when the source was authored. Do not treat this as a verified release; inspect the actual CI run and perform Windows manual tests first.
 
+## Glass appearance and scrolling
+
+ZenPad uses a cool-tinted, layered native interface with a Windows 11 Mica title-bar backdrop where supported. The document surface remains opaque for readability. Toggle **Settings → Windows Mica title bar** to use a solid title bar; this preference is stored separately in the local settings folder. Windows controls the actual material/transparency and unsupported systems fall back to solid colors.
+
+The vertical scrollbar uses a slim rounded thumb that expands on hover, supports dragging and page clicks, and follows the native EDIT control's scroll position. It is hidden visually when the document fits. The horizontal scrollbar remains the native Windows scrollbar when word wrap is disabled. Status text and editor color handling use a separate paint palette to prevent reentrant updates from falling back to light system colors.
+
 ## Windows file associations
 
 Install with `ZenPad-Setup-x64.exe`. To make it the default editor for a file type, right-click a file, choose **Open with → Choose another app → ZenPad → Always**, or use **Settings → Apps → Default apps → ZenPad**. Choose each extension individually. The optional **Open with ZenPad** context-menu command is registered for text formats; on Windows 11 it may appear under **Show more options**. No default app is overwritten automatically. The portable executable can be selected manually with Open with but does not register the installer integration. The installer removes its own registrations on uninstall.
@@ -36,7 +42,7 @@ Recovery snapshots are local in `%LOCALAPPDATA%\ZenPad\session.bin`, including o
 
 ## Known gaps / manual verification
 
-The screenshot is a layout reference, not a pixel-identical reproduction. The integrated custom native title bar intentionally omits Windows 11 Snap Layout hover integration; native popup menus may not fully match dark mode. Formatting controls edit Markdown source, not visual rich text. No drag-to-reorder, multi-window drag, visual rich Markdown editing, redo stack, spellcheck, line-number gutter, automatic system-theme following, arbitrary font picker, full ANSI code-page selection, search regex/case-insensitive mode, or unlimited/virtualized large-file editing. No Copilot/account/cloud features. Native edit controls may normalize line endings internally; selection column is based on control offsets, including wrapping. Changing word wrap recreates the editor and loses undo history. Windows CI checks compilation, core tests, the embedded icon and silent installer registration/cleanup. Interactive GUI, multi-launch handoff, default selection and actual appearance remain manual verification items. RAM/startup goals are not measured.
+The screenshot is a layout reference, not a pixel-identical reproduction. The integrated custom native title bar intentionally omits Windows 11 Snap Layout hover integration; native popup menus may not fully match dark mode. Formatting controls edit Markdown source, not visual rich text. No drag-to-reorder, multi-window drag, visual rich Markdown editing, redo stack, spellcheck, line-number gutter, automatic system-theme following, arbitrary font picker, full ANSI code-page selection, search regex/case-insensitive mode, or unlimited/virtualized large-file editing. No Copilot/account/cloud features. Native edit controls may normalize line endings internally; selection column is based on control offsets, including wrapping. Changing word wrap recreates the editor and loses undo history. Windows CI checks compilation, core tests, the embedded icon and silent installer registration/cleanup. Interactive GUI, multi-launch handoff, default selection, Mica composition, scroll interactions and actual appearance remain manual verification items. Scrollbar geometry has portable unit tests. RAM/startup goals are not measured.
 
 ### Manual acceptance checks
 

@@ -1,0 +1,70 @@
+//! Geometry for the vertical scrollbar, independent of the Win32 UI.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ScrollModel {
+    pub lines: i32,
+    pub page: i32,
+    pub first: i32,
+}
+
+impl ScrollModel {
+    pub fn max_first(self) -> i32 {
+        self.lines.saturating_sub(self.page.max(1)).max(self.first).max(0)
+    }
+
+    pub fn thumb(self, track: i32, minimum: i32) -> Option<(i32, i32)> {
+        if track <= 0 || self.max_first() == 0 {
+            return None;
+        }
+        let proportional = (i64::from(track) * i64::from(self.page.max(1))
+            / i64::from(self.lines.max(1))) as i32;
+        let length = proportional.clamp(minimum.clamp(1, track), track);
+        let travel = track - length;
+        let position = (i64::from(travel) * i64::from(self.first.clamp(0, self.max_first()))
+            / i64::from(self.max_first())) as i32;
+        Some((position, length))
+    }
+
+    pub fn line_at(self, pixel: i32, track: i32, minimum: i32) -> i32 {
+        let Some((_, length)) = self.thumb(track, minimum) else { return 0 };
+        let travel = track - length;
+        if travel <= 0 { return self.first; }
+        ((i64::from(pixel.clamp(0, travel)) * i64::from(self.max_first())
+            + i64::from(travel / 2)) / i64::from(travel)) as i32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hides_when_content_fits() {
+        assert_eq!(ScrollModel { lines: 3, page: 30, first: 0 }.thumb(100, 24), None);
+    }
+
+    #[test]
+    fn reaches_both_ends() {
+        let s = ScrollModel { lines: 100, page: 20, first: 80 };
+        assert_eq!(s.thumb(200, 24), Some((160, 40)));
+        assert_eq!(s.line_at(-50, 200, 24), 0);
+        assert_eq!(s.line_at(500, 200, 24), 80);
+    }
+
+    #[test]
+    fn remains_bounded_for_large_files() {
+        let s = ScrollModel { lines: 10_000_000, page: 30, first: 5_000_000 };
+        let (start, length) = s.thumb(900, 28).unwrap();
+        assert_eq!(length, 28);
+        assert!((0..=872).contains(&start));
+        assert_eq!(s.line_at(872, 900, 28), 9_999_970);
+    }
+
+    #[test]
+    fn handles_tiny_track_and_native_overscroll() {
+        let s = ScrollModel { lines: 10, page: 5, first: 8 };
+        assert_eq!(s.max_first(), 8);
+        assert_eq!(s.thumb(4, 24), Some((0, 4)));
+        assert_eq!(s.line_at(2, 4, 24), 8);
+        assert_eq!(s.thumb(0, 24), None);
+    }
+}

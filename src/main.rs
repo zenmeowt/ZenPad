@@ -1,6 +1,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 #[cfg(windows)]
 mod win;
+#[cfg(any(windows, test))]
+mod scroll;
 
 fn main() {
     if std::env::args_os().any(|arg| arg == "--self-test") {
