@@ -1,6 +1,6 @@
 //! Read-only migration of the user's current Notepad session.
 //! Format reference: ogmini/Notepad-State-Library (README, Tabstate/Windowstate).
-//! No application-hive writes, no deleted-tab recovery, no network requests.
+//! No application-hive writes, no slack-space scanning or network requests.
 use std::{collections::{BTreeMap,HashSet},fs,io,path::{Path,PathBuf}};
 use zenpad::{self as core,Document,Encoding,Ending,MAX_FILE,MAX_SESSION,MAX_TABS};
 
@@ -13,7 +13,7 @@ impl<'a> Reader<'a>{
     fn var(&mut self)->io::Result<u64>{let mut n=0u64;for i in 0..10{let b=self.byte()?;if i==9&&b>1{return Err(bad());}n|=u64::from(b&127)<<(7*i);if b&128==0{return Ok(n);}}Err(bad())}
     fn count(&mut self,max:usize)->io::Result<usize>{let v=usize::try_from(self.var()?).map_err(|_|bad())?;if v>max{return Err(bad());}Ok(v)}
     fn units(&mut self,max:usize)->io::Result<Vec<u16>>{let n=self.count(max)?;Ok(self.take(n.checked_mul(2).ok_or_else(bad)?)?.chunks_exact(2).map(|p|u16::from_le_bytes([p[0],p[1]])).collect())}
-    fn crc(&mut self,start:usize)->io::Result<()> {let expected=crc32(self.bytes.get(start..self.pos).ok_or_else(bad)?);let stored=u32::from_le_bytes(self.take(4)?.try_into().map_err(|_|bad())?);if stored!=expected{return Err(bad());}Ok(())}
+    fn crc(&mut self,start:usize)->io::Result<()> {let expected=crc32(self.bytes.get(start..self.pos).ok_or_else(bad)?);let raw:[u8;4]=self.take(4)?.try_into().map_err(|_|bad())?;if u32::from_le_bytes(raw)!=expected&&u32::from_be_bytes(raw)!=expected{return Err(bad());}Ok(())}
 }
 fn crc32(bytes:&[u8])->u32{let mut crc=!0u32;for &b in bytes{crc^=u32::from(b);for _ in 0..8{crc=(crc>>1)^(0xedb88320&0u32.wrapping_sub(crc&1));}}!crc}
 fn guid(v:&[u8])->String{format!("{:08x}-{:04x}-{:04x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",u32::from_le_bytes(v[..4].try_into().unwrap()),u16::from_le_bytes(v[4..6].try_into().unwrap()),u16::from_le_bytes(v[6..8].try_into().unwrap()),v[8],v[9],v[10],v[11],v[12],v[13],v[14],v[15])}
@@ -95,23 +95,37 @@ fn materialize(t:Tab)->io::Result<Imported>{
     let markdown=t.markdown||path.as_ref().and_then(|p|p.extension()).is_some_and(|x|x.eq_ignore_ascii_case("md"));
     Ok(Imported{doc:Document{path,text,encoding:t.encoding,ending,dirty,markdown},wrap:t.wrap,selection:t.selection})
 }
-pub struct ImportReport{pub tabs:Vec<Imported>,pub skipped:usize,pub active:usize,pub windows:usize}
-pub fn read_session(root:&Path,limit:usize)->io::Result<ImportReport>{
-    let mut windows:BTreeMap<String,Window>=BTreeMap::new();let mut skipped=0usize;
-    for entry in fs::read_dir(root.join("WindowState"))?.take(1024){
+pub struct ImportReport{pub tabs:Vec<Imported>,pub skipped:usize,pub active:usize,pub windows:usize,pub fallback:bool,pub candidates:usize,pub window_files:usize}
+pub fn read_session(root:&Path,limit:usize)->io::Result<ImportReport>{read_session_mode(root,limit,false)}
+pub fn read_session_mode(root:&Path,limit:usize,allow_fallback:bool)->io::Result<ImportReport>{
+    let mut windows:BTreeMap<String,Window>=BTreeMap::new();let mut skipped=0usize;let mut window_files=0usize;
+    for entry in fs::read_dir(root.join("WindowState")).into_iter().flatten().take(1024){
         let Ok(e)=entry else{skipped+=1;continue};
         if !e.file_type().is_ok_and(|t|t.is_file()){continue;}
         let name=e.file_name().to_string_lossy().to_ascii_lowercase();
         let Some(stem)=name.strip_suffix(".0.bin").or_else(||name.strip_suffix(".1.bin"))else{continue};
         if !guid_name(stem){continue;}
+        window_files+=1;
         match core::read_limited(&e.path(),1024*1024).and_then(|b|window(&b)){
             Ok(w)=>{if windows.get(stem).is_none_or(|old|old.seq<w.seq){windows.insert(stem.to_owned(),w);}},
             Err(_)=>skipped+=1
         }
     }
-    if windows.is_empty(){return Err(io::Error::new(io::ErrorKind::NotFound,"No supported active Notepad windows found. Close Notepad normally and retry."));}
-    let dir=root.join("TabState");let mut seen=HashSet::new();let mut tabs=Vec::new();let mut active=0;let mut total=0usize;
+    let window_count=windows.len();
+    let dir=root.join("TabState");
+    let mut candidates:Vec<String>=Vec::new();
+    for entry in fs::read_dir(&dir)?.take(4096){
+        let Ok(e)=entry else{continue};
+        if !e.file_type().is_ok_and(|t|t.is_file()){continue;}
+        let name=e.file_name().to_string_lossy().to_ascii_lowercase();
+        if let Some(stem)=name.strip_suffix(".bin"){if guid_name(stem){candidates.push(stem.to_owned());}}
+    }
+    candidates.sort();candidates.dedup();
+    let fallback=windows.values().all(|w|w.tabs.is_empty())&&allow_fallback;
+    if fallback{windows.insert(String::new(),Window{seq:0,tabs:candidates.clone(),active:0});}
+    let mut seen=HashSet::new();let mut tabs=Vec::new();let mut active=0;let mut total=0usize;let mut scanned=0usize;
     for w in windows.values(){for(i,g)in w.tabs.iter().enumerate(){
+        scanned+=1;if scanned>4096{break;}
         if !seen.insert(g.clone()){continue;}
         if tabs.len()>=limit.min(MAX_TABS){skipped+=1;continue;}
         let result=(||{
@@ -119,14 +133,16 @@ pub fn read_session(root:&Path,limit:usize)->io::Result<ImportReport>{
             let mut t=tab(&bytes)?;
             let state=(0..=1).filter_map(|i|core::read_limited(&dir.join(format!("{g}.{i}.bin")),65536).ok().and_then(|b|state(&b).ok())).filter(|s|s.bytes==bytes.len()).max_by_key(|s|s.seq);
             if let Some(s)=state{t.selection=s.selection;t.wrap=s.wrap;t.markdown=s.markdown;}
-            materialize(t)
+            let mut result=materialize(t)?;
+            if fallback{result.doc.path=None;result.doc.dirty=!result.doc.text.is_empty();}
+            Ok::<Imported,io::Error>(result)
         })();
         match result{
             Ok(t) if total.saturating_add(t.doc.text.len())<=MAX_SESSION/2=>{total+=t.doc.text.len();if i==w.active{active=tabs.len();}tabs.push(t);},
             _=>skipped+=1
         }
     }}
-    Ok(ImportReport{tabs,skipped,active,windows:windows.len()})
+    Ok(ImportReport{tabs,skipped,active,windows:window_count,fallback,candidates:candidates.len(),window_files})
 }
 #[cfg(test)]
 mod tests{
@@ -140,7 +156,7 @@ mod tests{
     #[test] fn windows_guid_order(){let mut b=vec![b'N',b'P',1,0,0,1];b.extend([0;16]);b.push(0);b.extend([0;25]);checksum(&mut b,2);let w=window(&b).unwrap();assert_eq!(w.tabs,vec!["00000000-0000-0000-0000-000000000000"]);assert_eq!(w.active,0);}
 }
 
-#[cfg(windows)]
+#[cfg(any(windows,test))]
 pub fn smoke_fixture(root:&Path)->io::Result<()>{
     let tabs=root.join("TabState");let windows=root.join("WindowState");
     fs::create_dir_all(&tabs)?;fs::create_dir_all(&windows)?;
@@ -152,4 +168,18 @@ pub fn smoke_fixture(root:&Path)->io::Result<()>{
         let mut w=vec![b'N',b'P',1,0,0,1];w.extend(id);w.push(0);w.extend([0;25]);let sum=crc32(&w[2..]);w.extend(sum.to_le_bytes());
         fs::write(windows.join(format!("{}.0.bin",guid(&id))),w)?;
     }Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn fallback_requires_explicit_opt_in(){
+    let root=std::env::temp_dir().join(format!("zenpad-fallback-{}",std::process::id()));
+    let _=fs::remove_dir_all(&root);
+    smoke_fixture(&root).unwrap();
+    fs::remove_dir_all(root.join("WindowState")).unwrap();
+    let report=read_session(&root,MAX_TABS).unwrap();
+    assert_eq!(report.candidates,2);assert!(report.tabs.is_empty());assert!(!report.fallback);
+    let report=read_session_mode(&root,MAX_TABS,true).unwrap();
+    assert!(report.fallback);assert_eq!(report.tabs.len(),2);assert!(report.tabs.iter().all(|t|t.doc.path.is_none()&&t.doc.dirty));
+    fs::remove_dir_all(root).unwrap();
 }

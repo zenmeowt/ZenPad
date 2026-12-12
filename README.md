@@ -61,3 +61,7 @@ The screenshot is a layout reference, not a pixel-identical reproduction. The in
 5. Inspect Task Manager while idle and editing a large document. Check release size, startup, RAM and CPU. Test installer and uninstall under a standard user account.
 
 License: MIT. ZenPad is not affiliated with Microsoft.
+
+## Theme-consistent popups and import fallback (0.1.6)
+
+File/Edit/View and status menus and normal application-owned confirmations use a custom native themed popup. System file picker dialogs and emergency startup errors can still use Windows UI. The frame suppresses legacy nonclient painting, and status text is rendered directly. If active window records cannot be decoded, manual import can explicitly recover checksum-valid tab-cache records as unsaved copies; this may include older cached tabs. Automatic import does not use this fallback. A counts-only report is written to `%LOCALAPPDATA%\\ZenPad\\notepad-import-report.txt` when the cache directory is readable. The current Notepad version is not guaranteed compatible.
