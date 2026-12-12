@@ -28,7 +28,7 @@ Inspired by Windows 11 Notepad, with a focus on a compact interface, local docum
 
 | | Feature | Description |
 | :--: | --- | --- |
-| <img src="assets/icons/tabs.svg" width="24" alt=""> | **Tabbed workspace** | Multiple documents, individual close controls, unsaved indicators and scrollable tabs. |
+| <img src="assets/icons/tabs.svg" width="24" alt=""> | **Tabbed workspace** | Multiple documents, individual close controls, unsaved indicators, scrollable tabs and a subtle new-tab animation with a persistent active-tab accent. |
 | <img src="assets/icons/theme.svg" width="24" alt=""> | **Native appearance** | Light, dark and system themes, layered glass-inspired colors and custom scrollbars. |
 | <img src="assets/icons/search.svg" width="24" alt=""> | **Editing tools** | Find, replace, go to line, clipboard, undo, zoom, word wrap and Markdown source formatting. |
 | <img src="assets/icons/recovery.svg" width="24" alt=""> | **Local recovery** | Restore supported open documents and unsaved edits between launches. |

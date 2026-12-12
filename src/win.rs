@@ -429,6 +429,7 @@ impl App{
         unsafe{InvalidateRect(self.hwnd,ptr::null(),1);}
     }
     fn show_settings(&mut self,open:bool){
+        if open{cancel_tab_animation(self.tab_strip);}
         self.settings_open=open;SETTINGS_VISIBLE.with(|v|v.set(open));
         if open{self.sync();self.settings_offset=0;}
         self.layout();
@@ -695,7 +696,7 @@ impl App{
         let changed=TAB_FRAME.with(|v|{let mut f=v.borrow_mut();if let Some(row)=f.rows.iter_mut().find(|r|r.index==i){let title=doc.title();if row.title!=title||row.dirty!=doc.dirty{row.title=title;row.dirty=doc.dirty;return true;}}false});
         if changed{unsafe{InvalidateRect(self.tab_strip,ptr::null(),0);}}
     }
-    fn activate(&mut self,i:usize){if i>=self.s.docs.len(){return;}self.s.active=i;self.character_count=self.s.docs[i].text.chars().count();self.changed=true;self.reveal_active_tab();self.layout();if !self.settings_open{unsafe{SetFocus(self.editors[i]);}}self.status();}
+    fn activate(&mut self,i:usize){if i>=self.s.docs.len(){return;}cancel_tab_animation(self.tab_strip);self.s.active=i;self.character_count=self.s.docs[i].text.chars().count();self.changed=true;self.reveal_active_tab();self.layout();if !self.settings_open{unsafe{SetFocus(self.editors[i]);}}self.status();}
     fn status(&mut self){
         let i=self.s.active; let Some(&h)=self.editors.get(i)else{return;}; let Some(d)=self.s.docs.get(i)else{return;}; let(a,_)=selection(h);
         let (line,col)=logical_position(&d.text,a);let label=format!("Ln {}, Col {}",line,col);
@@ -707,7 +708,7 @@ impl App{
         set_if_changed(self.hwnd,&format!("{}{} — ZenPad",d.title(),if d.dirty{" •"}else{""}));
         if !self.settings_open&&!self.scrollbar.is_null(){update_scroll(self.scrollbar,h);if !self.s.wrap{update_horizontal(self.hscroll,h);}}
     }
-    fn append(&mut self,d:Document,baseline:Option<u64>){if self.s.docs.len()>=MAX_TABS{error(self.hwnd,"Maximum 64 tabs");return;}self.sync();let i=self.s.docs.len();let Some(editor)=self.make_editor(&d)else{error(self.hwnd,"Windows could not load the document into an editor control.");return;};self.s.docs.push(d);self.baseline.push(baseline);self.editors.push(editor);self.rebuild_tabs();self.activate(i);}
+    fn append(&mut self,d:Document,baseline:Option<u64>){if self.s.docs.len()>=MAX_TABS{error(self.hwnd,"Maximum 64 tabs");return;}self.sync();let i=self.s.docs.len();let Some(editor)=self.make_editor(&d)else{error(self.hwnd,"Windows could not load the document into an editor control.");return;};self.s.docs.push(d);self.baseline.push(baseline);self.editors.push(editor);self.activate(i);begin_tab_animation(self.tab_strip,i,tab_animations_enabled());}
     fn open(&mut self,path:PathBuf){if let Some(i)=self.s.docs.iter().position(|d|d.path.as_ref()==Some(&path)){self.sync();self.activate(i);return;}match Document::open(path.clone()){Ok(d)=>{let base=core::read_limited(&path,MAX_FILE).ok().filter(|b|core::decode(b).is_ok_and(|(t,_)|t==d.text)).map(|b|hash(&b));self.append(d,base)},Err(e)=>error(self.hwnd,e)}}
     fn save(&mut self,as_new:bool)->bool{self.sync();let i=self.s.active;let old=self.s.docs[i].path.clone();let path=if as_new||old.is_none(){let Some(p)=dialog(self.hwnd,true,old.as_deref())else{return false};p}else{old.clone().unwrap()};if path.exists()&&old.as_ref()==Some(&path){let now=core::read_limited(&path,MAX_FILE).ok().map(|b|hash(&b));if self.baseline[i].is_none()||now!=self.baseline[i]{if ask(self.hwnd,"File may have changed outside ZenPad. Overwrite it?",0x34)!=6{return false;}}}if self.s.docs[i].ending==Ending::Mixed{error(self.hwnd,"Mixed line endings: choose a line ending in the status bar before saving.");return false;}match self.s.docs[i].save(path){Ok(())=>{self.baseline[i]=self.s.docs[i].path.as_ref().and_then(|p|core::read_limited(p,MAX_FILE).ok()).map(|b|hash(&b));self.update_tab(i);self.changed=true;self.persist(false);self.status();true},Err(e)=>{error(self.hwnd,e);false}}}
     fn close_tab(&mut self){self.sync();let i=self.s.active;if self.s.docs[i].dirty{match ask(self.hwnd,"Save changes before closing this tab?",0x33){6=>{if !self.save(false){return;}},7=>{},_=>return}}unsafe{SetFocus(self.hwnd);if GetCapture()==self.scrollbar||GetCapture()==self.hscroll{ReleaseCapture();}}SCROLL_DRAG.with(|v|v.set(None));SCROLL_VIEW.with(|v|v.set(ScrollView{editor:NULL,model:ScrollModel::default()}));let old=self.editors.remove(i);unsafe{DestroyWindow(old);}self.s.docs.remove(i);self.baseline.remove(i);if self.s.docs.is_empty(){self.s.docs.push(Document::default());self.baseline.push(None);self.add_editor(0);}self.s.active=i.min(self.s.docs.len()-1);self.rebuild_tabs();self.activate(self.s.active);self.persist(false);}
@@ -1166,6 +1167,53 @@ thread_local!{
     static TAB_FRAME:RefCell<TabFrame>=const{RefCell::new(TabFrame{rows:Vec::new(),tw:0,dpi:96,font:NULL,previous:false,next:false})};
     static TAB_HOVER:Cell<Option<u16>>=const{Cell::new(None)};
     static TAB_PRESS:Cell<Option<u16>>=const{Cell::new(None)};
+    static TAB_ANIMATION:Cell<Option<TabAnimation>>=const{Cell::new(None)};
+}
+const TAB_ANIMATION_MS:u128=240;
+const TAB_ANIMATION_TIMER:usize=2;
+#[derive(Clone,Copy)]
+struct TabAnimation{index:usize,started:std::time::Instant}
+fn tab_animations_enabled()->bool{
+    let mut enabled=1i32;
+    // SPI_GETCLIENTAREAANIMATION: respect Windows accessibility preferences.
+    unsafe{SystemParametersInfoW(0x1042,0,(&mut enabled as *mut i32).cast(),0);}
+    enabled!=0
+}
+fn tab_animation_rect(index:usize)->Option<Rect>{
+    TAB_FRAME.with(|f|{let f=f.borrow();f.rows.iter().position(|r|r.index==index&&r.active).map(|slot|f.rect(slot))})
+}
+fn cancel_tab_animation(strip:H){
+    if let Some(old)=TAB_ANIMATION.with(|a|a.replace(None)){
+        if !strip.is_null(){unsafe{KillTimer(strip,TAB_ANIMATION_TIMER);if let Some(r)=tab_animation_rect(old.index){InvalidateRect(strip,&r,0);}}}
+    }
+}
+fn begin_tab_animation(strip:H,index:usize,enabled:bool){
+    cancel_tab_animation(strip);
+    if !enabled||strip.is_null(){return;}
+    let Some(rect)=tab_animation_rect(index)else{return;};
+    unsafe{
+        if GetWindowLongW(GetParent(strip),-16)as u32&WS_VISIBLE==0||IsIconic(GetParent(strip))!=0{return;}
+        if SetTimer(strip,TAB_ANIMATION_TIMER,16,0)==0{return;}
+        TAB_ANIMATION.with(|a|a.set(Some(TabAnimation{index,started:std::time::Instant::now()})));
+        InvalidateRect(strip,&rect,0);
+    }
+}
+fn tab_animation_tick(strip:H){
+    if let Some(a)=TAB_ANIMATION.with(Cell::get){
+        if a.started.elapsed().as_millis()>=TAB_ANIMATION_MS||tab_animation_rect(a.index).is_none()||unsafe{IsIconic(GetParent(strip))}!=0{
+            cancel_tab_animation(strip);
+        }else if let Some(r)=tab_animation_rect(a.index){unsafe{InvalidateRect(strip,&r,0);}}
+    }else{unsafe{KillTimer(strip,TAB_ANIMATION_TIMER);}}
+}
+fn tab_animation_progress(index:usize)->f32{
+    TAB_ANIMATION.with(Cell::get).filter(|a|a.index==index).map(|a|{
+        let t=(a.started.elapsed().as_secs_f32()/(TAB_ANIMATION_MS as f32/1000.0)).clamp(0.0,1.0);
+        1.0-(1.0-t).powi(3)
+    }).unwrap_or(1.0)
+}
+fn blend_color(from:u32,to:u32,t:f32)->u32{
+    let channel=|shift:u32|{let a=((from>>shift)&255)as f32;let b=((to>>shift)&255)as f32;(a+(b-a)*t.clamp(0.0,1.0)).round()as u8};
+    color(channel(0),channel(8),channel(16))
 }
 impl TabFrame{
     fn sc(&self,n:i32)->i32{n*self.dpi/96}
@@ -1194,8 +1242,17 @@ fn draw_tab_strip(dc:H,r:Rect,f:&TabFrame){
     for(i,row)in f.rows.iter().enumerate(){
         let r=f.rect(i);let close=f.close_rect(i);let id=ID_TAB+row.index as u16;let cid=ID_TAB_CLOSE+row.index as u16;
         if row.active{
-            rounded(dc,r,p.bar(),f.sc(12));
-            paint(dc,Rect{top:r.bottom-f.sc(8),..r},p.bar());
+            let progress=tab_animation_progress(row.index);
+            let start=if p.dark{color(52,79,111)}else{color(182,214,248)};
+            let surface=blend_color(start,p.bar(),progress);
+            rounded(dc,r,surface,f.sc(12));
+            paint(dc,Rect{top:r.bottom-f.sc(8),..r},surface);
+            // Persistent active indicator; the opening animation expands it
+            // without moving the hit targets or adjacent tabs.
+            let center=(r.left+r.right)/2;
+            let half=((r.right-r.left-2*f.sc(12)).max(2)as f32*(0.25+0.75*progress)*0.5).round()as i32;
+            let accent=if p.dark{color(119,181,242)}else{color(35,109,185)};
+            rounded(dc,Rect{left:center-half,top:r.bottom-f.sc(3),right:center+half,bottom:r.bottom-f.sc(1)},accent,f.sc(2).max(1));
         }else if hover==Some(id)||pressed==Some(id){rounded(dc,r,hot,f.sc(9));}
         else{paint(dc,Rect{left:r.right-1,right:r.right,top:r.top+f.sc(9),bottom:r.bottom-f.sc(9)},p.divider());}
         draw_label(dc,f.font,&row.title,Rect{left:r.left+f.sc(12),right:close.left-f.sc(3),..r},if row.active{p.fg()}else{p.muted()},false);
@@ -1224,6 +1281,8 @@ unsafe extern "system" fn tab_strip_wnd(h:H,m:u32,wv:W,lv:L)->L{
             if !dc.is_null(){let mut r=Rect::default();GetClientRect(h,&mut r);TAB_FRAME.with(|f|{if let Ok(f)=f.try_borrow(){buffered(dc,ps.rect,|mem|draw_tab_strip(mem,r,&f));}});}EndPaint(h,&ps);0},
         WM_MOUSEMOVE=>{let hit=TAB_FRAME.with(|f|f.borrow().hit(x,y));if TAB_HOVER.with(|c|c.replace(hit))!=hit{InvalidateRect(h,ptr::null(),0);}
             let mut t=TrackMouse{size:size_of::<TrackMouse>()as u32,flags:2,hwnd:h,hover_time:0};TrackMouseEvent(&mut t);0},
+        WM_TIMER if wv==TAB_ANIMATION_TIMER=>{tab_animation_tick(h);0},
+        WM_DESTROY=>{cancel_tab_animation(h);0},
         WM_MOUSELEAVE=>{TAB_HOVER.with(|c|c.set(None));InvalidateRect(h,ptr::null(),0);0},
         WM_LBUTTONDOWN=>{let hit=TAB_FRAME.with(|f|f.borrow().hit(x,y));TAB_PRESS.with(|c|c.set(hit));if hit.is_some(){SetCapture(h);InvalidateRect(h,ptr::null(),0);}0},
         WM_LBUTTONUP=>{let hit=TAB_FRAME.with(|f|f.borrow().hit(x,y));let press=TAB_PRESS.with(|c|c.replace(None));if GetCapture()==h{ReleaseCapture();}if hit==press{if let Some(id)=hit{PostMessageW(GetParent(h),WM_RUN_COMMAND,id as W,0);}}InvalidateRect(h,ptr::null(),0);0},
@@ -1352,7 +1411,15 @@ unsafe fn smoke_step(hwnd:H,step:usize){
             let paragraph="word ".repeat(100);
             set(edit,&paragraph);select(edit,17,17);
             APP.with(|c|{let mut c=c.borrow_mut();let a=c.as_mut().unwrap();a.sync();if !a.s.wrap{a.toggle_wrap();}let h=a.editors[0];assert!(read_scroll(h).lines>1);assert_eq!(text(h),paragraph);assert_eq!(selection(h),(17,17));a.toggle_wrap();let h=a.editors[0];assert_eq!(read_scroll(h).lines,1,"ordinary unwrapped line must remain one display line");assert_eq!(text(h),paragraph);assert_eq!(selection(h),(17,17));assert_eq!(GetWindowLongW(h,-16)as u32&(WS_HSCROLL|WS_VSCROLL),0);let model=read_horizontal(h);assert!(model.max_first()>0,"long line must have horizontal overflow");send(h,EM_LINESCROLL,8,0);assert!(read_horizontal(h).first>0,"horizontal scrolling must move text");send(h,EM_LINESCROLL,(-8isize)as W,0);set(h,"second synthetic tab");select(h,0,0);a.sync();});
-            APP.with(|c|{let mut c=c.borrow_mut();let a=c.as_mut().unwrap();a.sync();for _ in 0..24{a.append(Document::default(),None);}a.activate(0);});
+            APP.with(|c|{let mut c=c.borrow_mut();let a=c.as_mut().unwrap();a.sync();for _ in 0..24{a.append(Document::default(),None);}
+                let index=a.s.active;assert_eq!(index,24);assert!(tab_animation_rect(index).is_some(),"new tab must be visible");
+                begin_tab_animation(a.tab_strip,index,true);assert!(TAB_ANIMATION.with(Cell::get).is_some(),"new-tab animation must start");
+                assert!(tab_animation_progress(index)>=0.0&&tab_animation_progress(index)<=1.0);
+                TAB_ANIMATION.with(|v|v.set(Some(TabAnimation{index,started:std::time::Instant::now()-std::time::Duration::from_millis(250)})));
+                tab_animation_tick(a.tab_strip);assert!(TAB_ANIMATION.with(Cell::get).is_none(),"animation timer must stop");
+                begin_tab_animation(a.tab_strip,index,false);assert!(TAB_ANIMATION.with(Cell::get).is_none(),"reduced motion must disable animation");
+                assert_eq!(blend_color(color(0,0,0),color(100,200,240),0.5),color(50,100,120));
+                a.activate(0);});
             let tab=APP.with(|c|c.borrow().as_ref().unwrap().tab_strip);
             let dpi=GetDpiForWindow(hwnd).max(96)as i32;
             PostMessageW(tab,WM_MOUSEWHEEL,wheel_test_value(-120),wheel_test_point(hwnd,100*dpi/96,20*dpi/96));

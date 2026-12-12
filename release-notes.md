@@ -1,8 +1,8 @@
-# What's new in ZenPad v0.1.12
+# What's new in ZenPad v0.1.13
 
-- Fix window dragging from empty areas of the custom tab strip.
-- Reserve a larger drag area even when the tab strip overflows.
-- Preserve interactive tabs, close buttons, caption controls and window resizing.
-- Add Windows hit-test regression checks and a redesigned public README.
+- Add a short, eased opening highlight for newly created or opened tabs.
+- Keep a visible accent on the selected tab, including when animations are disabled.
+- Respect Windows client-area animation preferences; stop the animation timer after 240 ms.
+- Repaint only the animated tab without changing its hit targets or moving the editor.
 
-Experimental release. Unsigned binaries. Physical mouse interaction and desktop appearance require manual verification.
+Experimental release. Unsigned binaries. Physical UI appearance and live updating require manual verification.
