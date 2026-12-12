@@ -1,8 +1,9 @@
-# What's new in ZenPad v0.1.21
+# What's new in ZenPad v0.1.22
 
-- Native Page setup with persistent margins, printer configuration and printable-area preview.
-- Read-only visual Markdown preview using a native RichEdit control; source is preserved.
-- Optional System title bar setting for native caption controls, Snap Layouts and system Mica requests (restart required).
-- Independent windows, indexed cursor status, DPI and keyboard improvements from v0.1.20.
+- Coalesce native text-change notifications instead of copying entire documents per keystroke.
+- Flush pending edits before recovery and document operations; reuse status fonts and cache line metrics.
+- Keep one validated previous recovery snapshot per workspace, quarantine malformed snapshots, and restore from the previous snapshot when needed.
+- Add an isolated Windows UI benchmark for startup, idle CPU and memory, large-document loading and typing/synchronization.
+- Preserve document formats, RichEdit, existing workflows and no-AI/no-telemetry design.
 
-No AI integration. Markdown preview is not WYSIWYG editing. Native frame and print preview require desktop and printer verification. Experimental release; unsigned binaries.
+Recovery rotation adds one bounded snapshot per workspace. Physical UI responsiveness and end-to-end update behavior still require desktop testing. Experimental release; unsigned binaries.

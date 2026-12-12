@@ -13,6 +13,8 @@ mod update;
 mod writing;
 mod text_offsets;
 #[cfg(any(windows,test))]
+mod recovery;
+#[cfg(any(windows,test))]
 mod markdown;
 #[cfg(any(windows,test))]
 mod recent;
@@ -27,6 +29,8 @@ fn main() {
         let report=format!("document_bytes={}\nline_index_build_us={}\n100k_cursor_lookups_us={}\n",sample.len(),build.as_micros(),lookup.as_micros());
         if let Err(e)=std::fs::write("zenpad-benchmark.txt",report){eprintln!("{e}");std::process::exit(1);}return;
     }
+    #[cfg(windows)]
+    if std::env::args_os().any(|arg| arg == "--ui-benchmark") { win::ui_benchmark(); return; }
     #[cfg(windows)]
     if std::env::args_os().any(|arg| arg == "--ui-self-test") { win::ui_self_test(); return; }
     if std::env::args_os().any(|arg| arg == "--self-test") {

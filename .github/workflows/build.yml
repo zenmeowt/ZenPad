@@ -36,6 +36,13 @@ jobs:
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $bench = Start-Process target/release/zenpad.exe -ArgumentList '--ui-benchmark' -PassThru
+          if (!$bench.WaitForExit(90000)) { $bench.Kill(); throw 'UI benchmark timed out' }
+          if ($bench.ExitCode -ne 0 -or !(Test-Path zenpad-ui-benchmark.txt)) { throw 'UI benchmark failed' }
+          Get-Content zenpad-ui-benchmark.txt
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/release/zenpad.exe dist/ZenPad.exe
           $icons = @(Get-ChildItem target/release/build -Recurse -Filter ZenPad.ico)
