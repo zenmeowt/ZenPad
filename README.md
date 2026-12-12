@@ -57,6 +57,10 @@ To use ZenPad as your default editor, install it and choose **Open with → Choo
 
 The gear opens settings for theme, font, word wrap, formatting visibility, previous-session recovery and import. ZenPad checks GitHub for new releases at startup; **Update now** downloads and checks the installer, saves session recovery and launches the installer after the editor exits. **Later** keeps the current version. The portable version opens the release page instead. Windows PowerShell is required for the updater. Updates install in place, remove their temporary installer and checksum after the installer exits, and clean recognized older caches on startup. Abandoned newer caches are eligible after 24 hours without changes. Failed or cancelled downloads are cleaned when possible; locked files are retried at startup. Unknown files, linked directories, document data and recovery files are excluded. End-to-end live updating still requires manual verification.
 
+### Writing and proofing
+
+Use **Writing tools** or F7 to check the selected text or the next bounded region from the cursor, with suggestions from the installed Windows spelling dictionary. Settings includes Spell check, Autocorrect (off by default) and spelling language (System, English US, English UK). Autocorrect is conservative, operates on supported lowercase words when typing a space, and can be undone. Large documents, code-like tokens, paste and unavailable dictionaries are skipped. No text is sent to an AI service. The writing menu provides word/character/line counts, uppercase/lowercase, sentence capitalization and trailing-space trimming. Live red underlines and AI Rewrite/Summarize are not implemented. Native spelling availability depends on installed Windows typing features.
+
 ### Keyboard shortcuts
 
 | Shortcut | Action |
@@ -68,6 +72,7 @@ The gear opens settings for theme, font, word wrap, formatting visibility, previ
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / Previous tab |
 | Ctrl+F / Ctrl+H / Ctrl+G | Find / Replace / Go to line |
 | F3 / Shift+F3 | Next / Previous match |
+| F7 | Check spelling |
 | Esc | Close search panel or return from Settings |
 | Ctrl++ / Ctrl+- | Zoom |
 | Alt+F4 | Close window |
@@ -112,7 +117,7 @@ The [CI workflow](.github/workflows/build.yml) runs Linux and Windows core tests
 
 ## Current limitations
 
-ZenPad uses classic native EDIT controls rather than a modern rich-text engine. Very long lines, proportional-font horizontal scrolling and wrapping have limitations; switching word wrap recreates editor controls and clears undo history. Markdown is source formatting, not visual rich text. Search is literal and case-sensitive. Glass appearance is a layered tint rather than actual desktop blur. Full Notepad parity, separate windows, spellcheck, autocorrect, printing, drag-to-reorder tabs, arbitrary fonts and Snap Layout hover are not implemented. System file pickers use native Windows UI. Physical UI testing, live updates and memory/startup benchmarking remain outstanding.
+ZenPad uses classic native EDIT controls rather than a modern rich-text engine. Very long lines, proportional-font horizontal scrolling and wrapping have limitations; switching word wrap recreates editor controls and clears undo history. Markdown is source formatting, not visual rich text. Search is literal and case-sensitive. Glass appearance is a layered tint rather than actual desktop blur. Full Notepad parity, live spelling underlines, AI-powered rewriting, separate windows, printing, drag-to-reorder tabs, arbitrary fonts and Snap Layout hover are not implemented. System file pickers use native Windows UI. Physical UI testing, live updates and memory/startup benchmarking remain outstanding.
 
 ## Contributing
 

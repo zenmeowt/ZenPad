@@ -9,6 +9,10 @@ mod notepad;
 mod search;
 #[cfg(windows)]
 mod update;
+#[cfg(any(windows,test))]
+mod writing;
+#[cfg(windows)]
+mod spelling;
 
 fn main() {
     #[cfg(windows)]

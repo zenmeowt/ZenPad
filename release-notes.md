@@ -1,9 +1,8 @@
-# What's new in ZenPad v0.1.14
+# What's new in ZenPad v0.1.15
 
-- Automatically remove updater-owned installers and checksum files after the installer exits.
-- Clean older recognized update caches on startup and abandoned newer downloads after a 24-hour grace period.
-- Clean failed downloads and cancelled updates without touching documents, settings or recovery data.
-- Skip unknown files, linked directories and locked files; keep in-place upgrades.
-- Add Windows tests for cache cleanup and session preservation.
+- Add Writing tools with native Windows dictionary-based spelling suggestions (F7).
+- Add opt-in conservative autocorrect and spelling language settings.
+- Add local word count, uppercase/lowercase, sentence capitalization and trailing-space trimming.
+- No AI account, API key or document upload is required.
 
-Experimental release. Unsigned binaries. Live update installation requires manual verification.
+Live spelling underlines and AI rewriting are not yet implemented. Native dictionary availability depends on Windows typing features. Experimental release; unsigned binaries.
