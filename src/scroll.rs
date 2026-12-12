@@ -117,3 +117,21 @@ fn tab_browsing_and_selection_are_independent(){
     t.reveal(24);assert_eq!(t.offset,19);
     t.visible=30;t.scroll(-1);assert_eq!(t.offset,0);
 }
+
+/** Convert a drop boundary (before a tab or after the final tab) to an index
+ * after removing the source tab. Invalid inputs are rejected. */
+pub fn tab_destination(total:usize,source:usize,boundary:usize)->Option<usize>{
+    if source>=total||boundary>total{return None;}
+    Some(if boundary>source{boundary-1}else{boundary})
+}
+#[cfg(test)]
+#[test]
+fn tab_drop_boundaries(){
+    assert_eq!(tab_destination(5,0,5),Some(4));
+    assert_eq!(tab_destination(5,4,0),Some(0));
+    assert_eq!(tab_destination(5,2,2),Some(2));
+    assert_eq!(tab_destination(5,2,3),Some(2));
+    assert_eq!(tab_destination(5,1,4),Some(3));
+    assert_eq!(tab_destination(0,0,0),None);
+    assert_eq!(tab_destination(5,1,6),None);
+}

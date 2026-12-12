@@ -28,7 +28,7 @@ Inspired by Windows 11 Notepad, with a focus on a compact interface, local docum
 
 | | Feature | Description |
 | :--: | --- | --- |
-| <img src="assets/icons/tabs.svg" width="24" alt=""> | **Tabbed workspace** | Multiple documents, individual close controls, unsaved indicators, scrollable tabs and a subtle new-tab animation with a persistent active-tab accent. |
+| <img src="assets/icons/tabs.svg" width="24" alt=""> | **Tabbed workspace** | Multiple documents, individual close controls, unsaved indicators, scrollable, drag-reorderable tabs and a subtle new-tab animation with a persistent active-tab accent. |
 | <img src="assets/icons/theme.svg" width="24" alt=""> | **Native appearance** | Light, dark and system themes, layered glass-inspired colors and custom scrollbars. |
 | <img src="assets/icons/search.svg" width="24" alt=""> | **Editing tools** | Find, replace, go to line, clipboard, undo/redo, match-case and whole-word options, zoom, word wrap and Markdown source formatting. |
 | <img src="assets/icons/recovery.svg" width="24" alt=""> | **Local recovery** | Restore supported open documents and unsaved edits between launches. |
@@ -60,6 +60,10 @@ The gear opens settings for theme, native font selection, word wrap, formatting 
 ### Writing and proofing
 
 Right-click document text (or press Shift+F10) to open a themed context menu with undo/redo, cut/copy/paste, delete, select all and dictionary suggestions for a single misspelled word. Use **Writing tools** or F7 to check the selected text or the next bounded region from the cursor, with suggestions from the installed Windows spelling dictionary. Settings includes Spell check, Autocorrect (off by default) and spelling language (System, English US, English UK). Autocorrect is conservative, operates on supported lowercase words when typing a space, and can be undone. Large documents, code-like tokens, paste and unavailable dictionaries are skipped. No text is sent to an AI service. The writing menu provides word/character/line counts, uppercase/lowercase, sentence capitalization and trailing-space trimming. The system RichEdit engine enables native live spelling underlines for plain-text tabs; availability and language follow Windows typing services. The dictionary language setting applies to explicit spelling review and ZenPad's conservative autocorrect. AI Rewrite/Summarize are intentionally excluded. Native spelling availability depends on installed Windows typing features.
+
+### Tab organization
+
+Drag a tab by its title to reorder it. A blue insertion marker indicates its destination. Hold the pointer over an overflow arrow to scroll through hidden tabs during the drag; release to drop, or press Escape to cancel. Ctrl+Tab and Ctrl+Shift+Tab cycle through the workspace. Tab order, document identity and existing editor undo history are preserved during reordering.
 
 ### Keyboard shortcuts
 
@@ -123,7 +127,7 @@ The [CI workflow](.github/workflows/build.yml) runs Linux and Windows core tests
 
 ## Current limitations
 
-ZenPad uses the system RichEdit engine (msftedit.dll) in plain-text mode, keeping file and recovery formats intact. Word wrap changes in place, and undo/redo is multi-level. Horizontal scrollbar extent is measured and very long lines still need verification. Markdown is source formatting, not visual rich text. Search is literal with optional case matching and whole-word filters (Unicode lowercase comparison, not full Unicode case folding or regex). Glass appearance is a layered tint rather than actual desktop blur. Full Notepad parity, AI-powered rewriting (intentionally omitted), separate windows, visual Markdown editing, page setup, drag-to-reorder tabs and Snap Layout hover are not implemented. System file pickers use native Windows UI. Physical UI testing, live updates and memory/startup benchmarking remain outstanding.
+ZenPad uses the system RichEdit engine (msftedit.dll) in plain-text mode, keeping file and recovery formats intact. Word wrap changes in place, and undo/redo is multi-level. Horizontal scrollbar extent is measured and very long lines still need verification. Markdown is source formatting, not visual rich text. Search is literal with optional case matching and whole-word filters (Unicode lowercase comparison, not full Unicode case folding or regex). Glass appearance is a layered tint rather than actual desktop blur. Full Notepad parity, AI-powered rewriting (intentionally omitted), separate windows, visual Markdown editing, page setup, Snap Layout hover are not implemented. System file pickers use native Windows UI. Physical UI testing, live updates and memory/startup benchmarking remain outstanding.
 
 ## Contributing
 

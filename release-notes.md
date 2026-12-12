@@ -1,9 +1,9 @@
-# What's new in ZenPad v0.1.18
+# What's new in ZenPad v0.1.19
 
-- Restore the editor right-click context menu, styled for the active theme.
-- Add Undo, Redo, Cut, Copy, Paste, Delete, Select all and Check spelling with relevant unavailable actions disabled.
-- Show installed Windows dictionary suggestions for the clicked or selected misspelled word.
-- Support Shift+F10 and the keyboard context-menu key.
-- Add GUI regression coverage for actual right-click routing, selection, deletion and undo.
+- Drag tabs to reorder with an insertion indicator and overflow-arrow scrolling.
+- Escape cancels a drag; accidental small pointer movements remain clicks.
+- Preserve each existing editor, undo history, document and file baseline while reordering.
+- Ctrl+Tab and Ctrl+Shift+Tab now cycle across the first and last tabs.
+- Add tests for drop boundaries, real tab dragging, cancellation and undo preservation.
 
-Native dictionary suggestions depend on installed Windows typing features. Experimental release; unsigned binaries.
+No AI integration. Physical drag interaction still requires desktop verification. Experimental release; unsigned binaries.
